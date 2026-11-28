@@ -5,7 +5,7 @@ import { toast } from "@/lib/toast";
 
 // The public website. Each salesperson shares it with their own ?ref= code, and the
 // website-lead function assigns enquiries from that link to them.
-export const PUBLIC_SITE_URL = "https://hdefurniture.netlify.app";
+export const PUBLIC_SITE_URL = "https://hdefurniture.online";
 
 // Only the sales team handles website leads; admin sees every lead anyway (same list as supabase/functions/website-lead/helpers.ts)
 export const WEBSITE_LEAD_ROLES = ["sales"];
