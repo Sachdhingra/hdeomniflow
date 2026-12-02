@@ -52,3 +52,7 @@ verify_jwt = false
 # Day Summary page (user JWT); the function authenticates both itself.
 [functions.daily-admin-summary]
 verify_jwt = false
+
+# Called by Bolna (AI phone agent) after each call; it checks ?token= itself.
+[functions.bolna-webhook]
+verify_jwt = false
