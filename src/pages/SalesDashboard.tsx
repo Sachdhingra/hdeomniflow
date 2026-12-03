@@ -234,7 +234,7 @@ const SalesDashboard = () => {
   // Overdue view: pull every remaining page in one go so nothing hides behind
   // "Load more" and the whole overdue list can be worked through (and closed) daily.
   useEffect(() => {
-    if (quickFilter === "overdue" && hasMoreLeads) void loadAllLeads();
+    if (quickFilter && hasMoreLeads) void loadAllLeads();
   }, [quickFilter, hasMoreLeads, loadAllLeads]);
 
   const totalValue = filteredLeads.reduce((s, l) => s + Number(l.value_in_rupees), 0);
@@ -255,6 +255,38 @@ const SalesDashboard = () => {
     const daysSince = Math.floor((Date.now() - new Date(l.last_follow_up).getTime()) / 86400000);
     return daysSince >= 2 && isOpen(l);
   });
+
+  // Follow-up counts come from the database for ALL leads. The list above only holds the
+  // pages loaded so far (50 of 2,000+), so counting it undercounted overdue/due follow-ups.
+  const [serverCounts, setServerCounts] = useState<{ overdue: number; today: number; week: number } | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const countOpen = (apply: (q: any) => any) => {
+      let q: any = supabase
+        .from("leads")
+        .select("id", { count: "exact", head: true })
+        .is("deleted_at", null)
+        .not("status", "in", "(won,lost,converted)");
+      if (user.role !== "admin") q = q.or(`assigned_to.eq.${user.id},created_by.eq.${user.id}`);
+      return apply(q);
+    };
+    (async () => {
+      try {
+        const [o, t, w] = await Promise.all([
+          countOpen(q => q.eq("status", "overdue")),
+          countOpen(q => q.eq("next_follow_up_date", todayStr)),
+          countOpen(q => q.gte("next_follow_up_date", todayStr).lte("next_follow_up_date", weekAhead)),
+        ]);
+        if (cancelled || o.error || t.error || w.error) return;
+        setServerCounts({ overdue: o.count ?? 0, today: t.count ?? 0, week: w.count ?? 0 });
+      } catch { /* keep the in-memory counts as fallback */ }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id, user?.role, leads, todayStr, weekAhead]);
+  const overdueCount = serverCounts?.overdue ?? overdueLeads.length;
+  const todayCount = serverCounts?.today ?? followUpsToday.length;
+  const weekCount = serverCounts?.week ?? followUpsThisWeek.length;
 
   const handleStatusChange = async (id: string, status: LeadStatus) => {
     try {
@@ -367,18 +399,18 @@ const SalesDashboard = () => {
       )}
 
 
-      {overdueLeads.length > 0 && (
+      {overdueCount > 0 && (
         <button
           type="button"
           onClick={() => applyQuickFilter("overdue")}
-          aria-label={`View ${overdueLeads.length} overdue leads`}
+          aria-label={`View ${overdueCount} overdue leads`}
           className="w-full text-left rounded-lg border-2 border-destructive/40 bg-destructive/5 hover:bg-destructive/10 transition p-3 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <AlertCircle className="w-5 h-5 text-destructive shrink-0 animate-pulse" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-destructive">
-                {overdueLeads.length} OVERDUE {overdueLeads.length === 1 ? "lead" : "leads"}!
+                {overdueCount} OVERDUE {overdueCount === 1 ? "lead" : "leads"}!
               </p>
               <p className="text-xs text-destructive/80">Follow-up date has passed. Tap to view all overdue.</p>
             </div>
@@ -387,18 +419,18 @@ const SalesDashboard = () => {
         </button>
       )}
 
-      {followUpsToday.length > 0 && (
+      {todayCount > 0 && (
         <button
           type="button"
           onClick={() => applyQuickFilter("followup-today")}
-          aria-label={`View ${followUpsToday.length} follow-ups due today`}
+          aria-label={`View ${todayCount} follow-ups due today`}
           className="w-full text-left rounded-lg border-2 border-warning/40 bg-warning/5 hover:bg-warning/10 transition p-3 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <Calendar className="w-5 h-5 text-warning shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-warning">
-                {followUpsToday.length} follow-{followUpsToday.length === 1 ? "up" : "ups"} due today
+                {todayCount} follow-{todayCount === 1 ? "up" : "ups"} due today
               </p>
               <p className="text-xs text-warning/80">Tap to view and take action.</p>
             </div>
@@ -407,18 +439,18 @@ const SalesDashboard = () => {
         </button>
       )}
 
-      {followUpsThisWeek.length > 0 && (
+      {weekCount > 0 && (
         <button
           type="button"
           onClick={() => applyQuickFilter("followup-week")}
-          aria-label={`View ${followUpsThisWeek.length} follow-ups this week`}
+          aria-label={`View ${weekCount} follow-ups this week`}
           className="w-full text-left rounded-lg border-2 border-primary/30 bg-primary/5 hover:bg-primary/10 transition p-3 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-3 min-w-0">
             <Clock className="w-5 h-5 text-primary shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-bold text-primary">
-                {followUpsThisWeek.length} follow-{followUpsThisWeek.length === 1 ? "up" : "ups"} this week
+                {weekCount} follow-{weekCount === 1 ? "up" : "ups"} this week
               </p>
               <p className="text-xs text-primary/80">Tap to view all upcoming.</p>
             </div>
