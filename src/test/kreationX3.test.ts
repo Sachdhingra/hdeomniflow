@@ -30,12 +30,22 @@ const keyOf = (code: string, tab?: string) =>
 describe("Kreation X3 price list", () => {
   it("has every item of the four workbook sheets", () => {
     expect(X3_TABS.map((t) => [t.id, t.sections.reduce((n, s) => n + s.items.length, 0)])).toEqual([
-      ["1900H", 236],
-      ["2500H", 241],
+      ["1900H", 228],
+      ["2500H", 233],
       ["WINGLINE 2500H", 30],
       ["CHEST OF DRAWER", 12],
     ]);
     expect(new Set(X3_ITEMS.map((i) => i.key)).size).toBe(X3_ITEMS.length);
+  });
+
+  it("no longer lists the codes discontinued on 02-12-2026", () => {
+    const gone = [
+      "30161803SD01421", "30161803SD01422", "30161803SD01424", "30161803SD01425",
+      "30161803SD01512", "30161803SD01513", "30161803SD01514", "30161803SD01515",
+    ];
+    for (const code of gone) expect(X3_ITEMS.some((i) => i.code === code)).toBe(false);
+    // Totals ignore a discontinued item left over in someone's remembered selection.
+    expect(x3Totals({ "1900H|30161803SD01421": 2 }, 0).total).toBe(0);
   });
 
   it("keeps nett as CPL x 1.18 x 1.11 x 1.05 x 1.0975 (first 1900H body)", () => {
