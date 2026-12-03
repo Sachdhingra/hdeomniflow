@@ -52,3 +52,7 @@ verify_jwt = false
 # Day Summary page (user JWT); the function authenticates both itself.
 [functions.daily-admin-summary]
 verify_jwt = false
+
+# Called by pg_cron via pg_net (no user JWT); it checks x-internal-secret / admin JWT itself.
+[functions.overdue-escalation]
+verify_jwt = false
