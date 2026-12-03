@@ -237,7 +237,6 @@ const SalesDashboard = () => {
     if (quickFilter && hasMoreLeads) void loadAllLeads();
   }, [quickFilter, hasMoreLeads, loadAllLeads]);
 
-  const totalValue = filteredLeads.reduce((s, l) => s + Number(l.value_in_rupees), 0);
   const wonLeads = filteredLeads.filter(l => l.status === "won");
   const wonValue = wonLeads.reduce((s, l) => s + Number(l.value_in_rupees), 0);
 
@@ -284,6 +283,36 @@ const SalesDashboard = () => {
     })();
     return () => { cancelled = true; };
   }, [user?.id, user?.role, leads, todayStr, weekAhead]);
+  // Pipeline = total value of ALL open leads (not won / lost / converted), read from the
+  // database so it isn't limited to the pages loaded in the browser.
+  const [openPipelineValue, setOpenPipelineValue] = useState<number | null>(null);
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        let total = 0;
+        for (let from = 0; from < 50000; from += 1000) {
+          let q: any = supabase
+            .from("leads")
+            .select("value_in_rupees")
+            .is("deleted_at", null)
+            .not("status", "in", "(won,lost,converted)")
+            .order("id")
+            .range(from, from + 999);
+          if (user.role !== "admin") q = q.or(`assigned_to.eq.${user.id},created_by.eq.${user.id}`);
+          const { data, error } = await q;
+          if (error) return;
+          total += (data || []).reduce((sum: number, r: any) => sum + Number(r.value_in_rupees || 0), 0);
+          if (!data || data.length < 1000) break;
+        }
+        if (!cancelled) setOpenPipelineValue(total);
+      } catch { /* keep fallback */ }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id, user?.role, leads]);
+  const pipelineValue = openPipelineValue
+    ?? scopeLeads.filter(isOpen).reduce((sum, l) => sum + Number(l.value_in_rupees || 0), 0);
   const overdueCount = serverCounts?.overdue ?? overdueLeads.length;
   const todayCount = serverCounts?.today ?? followUpsToday.length;
   const weekCount = serverCounts?.week ?? followUpsThisWeek.length;
@@ -506,7 +535,7 @@ const SalesDashboard = () => {
             />
             <StatCard
               title="Pipeline Value"
-              value={fmtK(totalValue)}
+              value={fmtK(pipelineValue)}
               icon={<IndianRupee className="w-5 h-5" />}
             />
           </div>
