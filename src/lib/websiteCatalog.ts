@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Product photos from the HDE website catalogue (hdefurniture.netlify.app),
+ * Product photos from the HDE website catalogue (hdefurniture.online),
  * read through the website-catalog edge function. Quote lines use these first;
  * products the website doesn't list keep a manually supplied photo.
  */
@@ -21,7 +21,14 @@ export interface WebsiteCatalogIndex {
   byName: Map<string, WebsiteProduct>;
 }
 
-const WEBSITE_IMAGE_HOSTS = new Set(["hdefurniture.netlify.app", "interio.com", "www.interio.com"]);
+const WEBSITE_IMAGE_HOSTS = new Set([
+  "hdefurniture.online",
+  "www.hdefurniture.online",
+  // Former address: photo links saved in older quotes.
+  "hdefurniture.netlify.app",
+  "interio.com",
+  "www.interio.com",
+]);
 
 /** Codes compare case-insensitively ("56101508SD08429" vs "56101508sd08429"). */
 export const normalizeCode = (v?: string | null) => (v || "").trim().toLowerCase();
@@ -87,7 +94,13 @@ export function isWebsiteImageUrl(url?: string | null) {
   }
 }
 
-const WEBSITE = "https://hdefurniture.netlify.app";
+const WEBSITE = "https://hdefurniture.online";
+/** The website's former Netlify address; it now redirects to WEBSITE. */
+const OLD_WEBSITE = "https://hdefurniture.netlify.app";
+
+/** Photo links saved under the former address, moved to the current one (the redirect has no CORS header). */
+export const currentSiteUrl = (url: string) =>
+  url.startsWith(`${OLD_WEBSITE}/`) ? `${WEBSITE}/${url.slice(OLD_WEBSITE.length + 1)}` : url;
 export const CATALOG_URL = `${WEBSITE}/assets/js/catalog.js`;
 
 const absolute = (path: unknown) => {
@@ -193,7 +206,8 @@ const blobToBase64 = (blob: Blob) =>
   });
 
 /** Image bytes for the Excel / PDF export: straight from the website when allowed, else via the function. */
-export async function fetchWebsiteImage(url: string): Promise<{ base64: string; type: string } | null> {
+export async function fetchWebsiteImage(original: string): Promise<{ base64: string; type: string } | null> {
+  const url = currentSiteUrl(original);
   if (url.startsWith(`${WEBSITE}/`)) {
     try {
       const res = await fetch(url);
