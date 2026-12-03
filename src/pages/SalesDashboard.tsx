@@ -22,6 +22,7 @@ import { toast } from "@/lib/toast";
 import type { Lead } from "@/contexts/DataContext";
 import SalesTargetCard from "@/components/SalesTargetCard";
 import VoiceReminderCard from "@/components/VoiceReminderCard";
+import TodayCallList from "@/components/TodayCallList";
 import WebsiteLinkCard, { hasWebsiteLink } from "@/components/WebsiteLinkCard";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -341,6 +342,7 @@ const SalesDashboard = () => {
       </div>
 
       <VoiceReminderCard />
+      {user?.role !== "site_agent" && <TodayCallList />}
 
       {user && hasWebsiteLink(user.role) && (
         <WebsiteLinkCard
