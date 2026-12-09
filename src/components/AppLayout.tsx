@@ -99,6 +99,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
       { to: "/products", label: "Products", icon: <Package className="w-5 h-5" /> },
       { to: "/admin/product-library", label: "Product Library Admin", icon: <LibraryBig className="w-5 h-5" /> },
       { to: "/admin/automation", label: "Automation", icon: <Bot className="w-5 h-5" /> },
+      { to: "/admin/gem-bids", label: "GeM Bids", icon: <Building2 className="w-5 h-5" /> },
       { to: "/admin/push-notifications", label: "Push Notifications", icon: <BellRing className="w-5 h-5" /> },
       { to: "/admin/templates", label: "WhatsApp Templates", icon: <MessageSquare className="w-5 h-5" /> },
       { to: "/admin/day-summary", label: "Day Summary", icon: <ClipboardList className="w-5 h-5" /> },

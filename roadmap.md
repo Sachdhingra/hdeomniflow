@@ -1,4 +1,9 @@
 # Roadmap
+- [ ] Add admin-only GeM tables and atomic scrape-only ingestion
+- [ ] Add GeM import endpoint and daily 09:00 IST closing reminder
+- [ ] Add admin GeM feed, filters, editing, and filtered downloads
+- [ ] Verify GeM permissions, ingestion rules, and desktop/mobile page
+- [ ] Connect office PC import using user-provided GEM_INGEST_SECRET
 - [x] Unify WhatsApp send records and exact delivery status matching
 - [x] Capture and surface inbound replies reliably
 - [x] Add lead-board reply indicators and read handling

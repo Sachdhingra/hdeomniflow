@@ -53,6 +53,7 @@ const FeedbackAnalyticsDashboard = lazy(() => import("@/pages/FeedbackAnalyticsD
 const AdminSchemeBanners = lazy(() => import("@/pages/AdminSchemeBanners"));
 const AdminLoginBanners = lazy(() => import("@/pages/AdminLoginBanners"));
 const AdminWebsiteGallery = lazy(() => import("@/pages/AdminWebsiteGallery"));
+const AdminGemBids = lazy(() => import("@/pages/AdminGemBids"));
 const AdminPushNotifications = lazy(() => import("@/pages/AdminPushNotifications"));
 const AdminCompanyPurchases = lazy(() => import("@/pages/AdminCompanyPurchases"));
 const AdminSuppliers = lazy(() => import("@/pages/AdminSuppliers"));
@@ -218,6 +219,7 @@ const AppRoutes = () => {
           <Routes>
             {renderRoutes()}
             <Route path="/attendance" element={<AttendancePage />} />
+            <Route path="/admin/gem-bids" element={<AdminGemBids />} />
             <Route path="/profile" element={<ProfileViewScreen />} />
             <Route path="/profile/edit" element={<ProfileEditScreen />} />
             <Route path="/profile/setup" element={<ProfileEditScreen />} />

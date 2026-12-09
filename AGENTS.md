@@ -8,3 +8,4 @@
 - Kiosk WhatsApp messages use approved rating-specific templates with no business-initiated plain-text fallback, preserving review gating and delivery reliability.
 - Website gallery copies remain in private storage and are exposed publicly only through short-lived signed URLs, preventing permanent direct file access.
 - Product bulk upload merges on code within the same category name (reviving soft-deleted or suffixed rows); the same code in another category stays a separate listing, because price lists list items in several categories at different prices.
+- GeM imports use a service-role-only atomic database function that refreshes scraped fields but preserves workflow fields; assignments reference existing staff profiles and must target admins, keeping managed auth tables unmodified.
