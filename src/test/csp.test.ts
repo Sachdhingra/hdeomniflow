@@ -19,4 +19,12 @@ describe("index.html Content-Security-Policy", () => {
   it("lets OneSignal load its SDK bundle", () => {
     expect(directive("script-src")).toContain("https://cdn.onesignal.com");
   });
+
+  it("lets the app reach Lovable Cloud for login and data", () => {
+    expect(directive("connect-src")).toContain("https://*.lovable.cloud");
+  });
+
+  it("lets the app receive Lovable Cloud live updates", () => {
+    expect(directive("connect-src")).toContain("wss://*.lovable.cloud");
+  });
 });
