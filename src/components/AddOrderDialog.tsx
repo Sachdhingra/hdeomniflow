@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { parseLeadValue, LEAD_VALUE_ERROR } from "@/lib/leadValidation";
 
 type OrderItem = {
   order_id: string;
@@ -37,8 +38,8 @@ const AddOrderDialog = ({ leadId, customerName, existingOrders, onAdded }: Props
   });
 
   const handleSave = async () => {
-    if (!form.product || !form.amount) {
-      toast.error("Product and amount are required");
+    if (!form.product || parseLeadValue(form.amount) === null) {
+      toast.error(form.product ? LEAD_VALUE_ERROR : "Product and amount are required");
       return;
     }
     setSaving(true);
@@ -49,7 +50,7 @@ const AddOrderDialog = ({ leadId, customerName, existingOrders, onAdded }: Props
         order_id,
         date: form.date,
         product: form.product,
-        amount: Number(form.amount),
+        amount: parseLeadValue(form.amount) as number,
         status: form.status,
       };
       const updatedOrders = [...(existingOrders ?? []), newOrder];

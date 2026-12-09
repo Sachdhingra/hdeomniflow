@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/lib/toast";
+import { parseLeadValue, LEAD_VALUE_ERROR, friendlyLeadError } from "@/lib/leadValidation";
 import EliteCardEnrollment, { EliteChoice } from "@/components/elite/EliteCardEnrollment";
 import { EliteTier } from "@/lib/eliteTiers";
 import EliteBadge from "@/components/elite/EliteBadge";
@@ -122,6 +123,11 @@ const EditLeadDialog = ({ lead, open, onOpenChange, onSaved }: Props) => {
   const tierLocked = tierChosen && user?.role !== "admin";
 
   const handleSave = async () => {
+    const validValue = parseLeadValue(form.value_in_rupees);
+    if (validValue === null) {
+      toast.error(LEAD_VALUE_ERROR);
+      return;
+    }
     setSaving(true);
     const scrollY = window.scrollY;
     try {
@@ -203,7 +209,7 @@ const EditLeadDialog = ({ lead, open, onOpenChange, onSaved }: Props) => {
       await updateLead(lead.id, {
         category: form.category,
         status: form.status,
-        value_in_rupees: form.value_in_rupees,
+        value_in_rupees: validValue,
         notes: form.notes || null,
         next_follow_up_date: form.next_follow_up_date || null,
         next_follow_up_time: form.next_follow_up_time || null,
@@ -256,7 +262,7 @@ const EditLeadDialog = ({ lead, open, onOpenChange, onSaved }: Props) => {
       if (String(err?.message || "").includes("TIER_LOCKED")) {
         toast.error("Card tier is locked after first selection. Ask an admin to change it.");
       } else {
-        toast.error(err.message || "Failed to update");
+        toast.error(friendlyLeadError(err) || "Failed to update");
       }
     } finally {
       setSaving(false);
@@ -298,7 +304,7 @@ const EditLeadDialog = ({ lead, open, onOpenChange, onSaved }: Props) => {
 
           <div className="space-y-1.5">
             <Label>Value (₹)</Label>
-            <Input type="number" value={form.value_in_rupees} onChange={e => setForm(f => ({ ...f, value_in_rupees: Number(e.target.value) }))} />
+            <Input type="number" min={1} step={1} value={form.value_in_rupees || ""} onChange={e => setForm(f => ({ ...f, value_in_rupees: Number(e.target.value) }))} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">

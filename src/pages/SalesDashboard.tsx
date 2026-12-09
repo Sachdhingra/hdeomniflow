@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Users, IndianRupee, TrendingUp, AlertCircle, Phone, Calendar, Truck, Clock, Trophy, Pencil, User as UserIcon } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { friendlyLeadError } from "@/lib/leadValidation";
 import type { Lead } from "@/contexts/DataContext";
 import SalesTargetCard from "@/components/SalesTargetCard";
 import VoiceReminderCard from "@/components/VoiceReminderCard";
@@ -257,10 +258,24 @@ const SalesDashboard = () => {
   });
 
   const handleStatusChange = async (id: string, status: LeadStatus) => {
+    const target = leads.find((l) => l.id === id);
+    if (target && ["negotiation", "won", "converted"].includes(status) && !(target.value_in_rupees > 0)) {
+      toast.error("Add the lead value (greater than ₹0) via Edit before moving to this stage");
+      return;
+    }
+    const patch: Record<string, any> = { status, last_follow_up: new Date().toISOString() };
+    if (status === "lost") {
+      const reason = window.prompt("Why was this lead lost?")?.trim();
+      if (!reason) {
+        toast.error("A reason is required to mark a lead as lost");
+        return;
+      }
+      patch.why_lost = reason;
+    }
     try {
-      await updateLead(id, { status, last_follow_up: new Date().toISOString() });
+      await updateLead(id, patch as any);
     } catch (err: any) {
-      toast.error(err.message || "Failed to update status");
+      toast.error(friendlyLeadError(err) || "Failed to update status");
     }
   };
 

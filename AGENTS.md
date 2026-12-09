@@ -8,3 +8,4 @@
 - Kiosk WhatsApp messages use approved rating-specific templates with no business-initiated plain-text fallback, preserving review gating and delivery reliability.
 - Website gallery copies remain in private storage and are exposed publicly only through short-lived signed URLs, preventing permanent direct file access.
 - Product bulk upload merges on code within the same category name (reviving soft-deleted or suffixed rows); the same code in another category stays a separate listing, because price lists list items in several categories at different prices.
+- Leads cannot be created or edited with a value of ₹0 or less, and cannot enter negotiation/won with ₹0, because the `enforce_lead_data_integrity` trigger enforces it in the database (UI checks alone were bypassable); only public website/CSV leads may sit at ₹0 while still `new`.

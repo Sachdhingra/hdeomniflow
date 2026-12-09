@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Plus, AlertTriangle, UserCheck } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { parseLeadValue, LEAD_VALUE_ERROR, friendlyLeadError } from "@/lib/leadValidation";
 import GodrejProductPicker from "@/components/GodrejProductPicker";
 import LeadAssignmentModal from "@/components/LeadAssignmentModal";
 import PhoneInput from "@/components/PhoneInput";
@@ -82,8 +83,13 @@ const LeadForm = ({ source = "sales" }: { source?: string }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.customerName || !form.customerPhone || !form.category || !form.valueInRupees || !form.nextFollowUpDate || !form.nextFollowUpTime) {
+    if (!form.customerName || !form.customerPhone || !form.category || !form.nextFollowUpDate || !form.nextFollowUpTime) {
       toast.error("Please fill all required fields including follow-up date & time");
+      return;
+    }
+    const leadValue = parseLeadValue(form.valueInRupees);
+    if (leadValue === null) {
+      toast.error(LEAD_VALUE_ERROR);
       return;
     }
     if (!/^\d{10}$/.test(form.customerPhone)) {
@@ -112,7 +118,7 @@ const LeadForm = ({ source = "sales" }: { source?: string }) => {
         customer_name: form.customerName,
         customer_phone: form.customerPhone,
         category: form.category as LeadCategory,
-        value_in_rupees: Number(form.valueInRupees),
+        value_in_rupees: leadValue,
         status: "new",
         assigned_to: user?.role === "admin" ? null : (user?.id || ""),
         notes: form.notes,
@@ -224,7 +230,7 @@ const LeadForm = ({ source = "sales" }: { source?: string }) => {
                 <SelectContent>{LEAD_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5"><Label>Value (₹) *</Label><Input type="number" value={form.valueInRupees} onChange={e => setForm(f => ({ ...f, valueInRupees: e.target.value }))} placeholder="85000" /></div>
+            <div className="space-y-1.5"><Label>Value (₹) *</Label><Input type="number" min={1} step={1} value={form.valueInRupees} onChange={e => setForm(f => ({ ...f, valueInRupees: e.target.value }))} placeholder="85000" /></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
