@@ -29,6 +29,13 @@
       "when": 1795172806266,
       "tag": "0003_kiosk_feedback_service_role_only",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796816152170,
+      "tag": "0004_gem_bids_admin_feed",
+      "breakpoints": true
     }
   ]
 }

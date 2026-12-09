@@ -18,8 +18,9 @@ import {
   FileDown,
   Maximize2,
   Minimize2,
+  ChevronDown,
+  UserRound,
 } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
 import { useQuote } from "@/contexts/QuoteContext";
 import { loadWebsiteCatalog } from "@/lib/websiteCatalog";
 import { money, lineTotal, priceBreakdown, quoteTotals } from "@/lib/productLibrary";
@@ -60,6 +61,9 @@ const MIN_WIDTH = 420;
 const maxWidth = () => Math.round(window.innerWidth * 0.9);
 const clampWidth = (w: number) => Math.min(maxWidth(), Math.max(MIN_WIDTH, Math.round(w)));
 const isDesktop = () => typeof window !== "undefined" && window.innerWidth >= 640;
+
+// Qty, price, GST %, discount %: the price gets the room, so it stays readable on phones.
+const LINE_GRID = "grid grid-cols-[3.25rem_minmax(0,1fr)_3.25rem_3.75rem] gap-1";
 
 function storedWidth(): number {
   try {
@@ -138,6 +142,15 @@ const QuoteDrawer = () => {
   };
 
   const wide = width > DEFAULT_WIDTH + 40;
+  // Products get one row each once the panel is wide enough.
+  const rowLayout = desktop && clampWidth(width) >= 760;
+
+  // Customer details fold into one line so the product list gets the space; open for a new quote.
+  const [detailsOpen, setDetailsOpen] = useState(() => !meta.customerName);
+  useEffect(() => {
+    setDetailsOpen(!meta.customerName);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meta.quoteId]);
   const toggleWide = () => {
     const next = wide ? DEFAULT_WIDTH : maxWidth();
     setWidth(next);
@@ -320,63 +333,86 @@ const QuoteDrawer = () => {
           </SheetTitle>
         </SheetHeader>
 
-        <div className="space-y-2 py-3">
-          <LeadPicker
-            leadId={meta.leadId}
-            label={meta.leadLabel}
-            onChange={(lead) =>
-              setMeta(
-                lead
-                  ? {
-                      leadId: lead.id,
-                      leadLabel: leadLabel(lead),
-                      customerName: meta.customerName || lead.customer_name,
-                      customerPhone: meta.customerPhone || lead.customer_phone,
-                    }
-                  : { leadId: null, leadLabel: null },
-              )
-            }
-          />
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              placeholder="Customer name"
-              value={meta.customerName}
-              onChange={(e) => setMeta({ customerName: e.target.value })}
-            />
-            <Input
-              placeholder="Phone"
-              value={meta.customerPhone}
-              onChange={(e) => setMeta({ customerPhone: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Textarea
-              placeholder="Billing address"
-              rows={2}
-              value={meta.billingAddress}
-              onChange={(e) => setMeta({ billingAddress: e.target.value })}
-              className="text-xs"
-            />
-            <Textarea
-              placeholder="Delivery address"
-              rows={2}
-              value={meta.deliveryAddress}
-              onChange={(e) => setMeta({ deliveryAddress: e.target.value })}
-              className="text-xs"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2 items-center">
-            <span className="text-xs text-muted-foreground">Handling / packaging (incl. GST)</span>
-            <Input
-              type="number"
-              value={meta.handlingCharges}
-              onChange={(e) => setMeta({ handlingCharges: Number(e.target.value) || 0 })}
-              className="h-8 text-xs"
-            />
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            Quote No: {meta.quoteNumber ?? "assigned when you save or download"}
-          </p>
+        <div className="space-y-2 py-2">
+          {detailsOpen ? (
+            <div className="space-y-2 rounded-lg border p-2">
+              <LeadPicker
+                leadId={meta.leadId}
+                label={meta.leadLabel}
+                onChange={(lead) =>
+                  setMeta(
+                    lead
+                      ? {
+                          leadId: lead.id,
+                          leadLabel: leadLabel(lead),
+                          customerName: meta.customerName || lead.customer_name,
+                          customerPhone: meta.customerPhone || lead.customer_phone,
+                        }
+                      : { leadId: null, leadLabel: null },
+                  )
+                }
+              />
+              <div className={cn("grid gap-2", rowLayout ? "grid-cols-4" : "grid-cols-2")}>
+                <Input
+                  placeholder="Customer name"
+                  value={meta.customerName}
+                  onChange={(e) => setMeta({ customerName: e.target.value })}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  placeholder="Phone"
+                  value={meta.customerPhone}
+                  onChange={(e) => setMeta({ customerPhone: e.target.value })}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  placeholder="Billing address"
+                  value={meta.billingAddress}
+                  onChange={(e) => setMeta({ billingAddress: e.target.value })}
+                  className="h-8 text-xs"
+                />
+                <Input
+                  placeholder="Delivery address"
+                  value={meta.deliveryAddress}
+                  onChange={(e) => setMeta({ deliveryAddress: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-xs text-muted-foreground">Handling / packaging (incl. GST)</span>
+                <Input
+                  type="number"
+                  value={meta.handlingCharges}
+                  onChange={(e) => setMeta({ handlingCharges: Number(e.target.value) || 0 })}
+                  className="h-8 w-28 text-xs"
+                />
+                <span className="ml-auto truncate text-[11px] text-muted-foreground">
+                  Quote No: {meta.quoteNumber ?? "on save"}
+                </span>
+                <Button size="sm" variant="secondary" className="h-8" onClick={() => setDetailsOpen(false)}>
+                  Done
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDetailsOpen(true)}
+              className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-xs hover:bg-muted"
+              title="Edit customer details"
+            >
+              <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium">{meta.customerName || "Add customer details"}</span>
+                {meta.customerPhone && <span className="text-muted-foreground"> · {meta.customerPhone}</span>}
+                {meta.leadLabel && <span className="text-primary"> · Lead linked</span>}
+                {meta.quoteNumber && <span className="text-muted-foreground"> · {meta.quoteNumber}</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+                Edit <ChevronDown className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          )}
           <AddFromInventory />
           {websiteDown && (
             <p className="rounded bg-amber-100 px-2 py-1 text-[11px] text-amber-900">
@@ -398,8 +434,8 @@ const QuoteDrawer = () => {
             {items.map((i) => (
               <div key={i.id} className="flex gap-3 rounded-lg border p-2">
                 <QuoteLineImage line={i} />
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-start justify-between gap-2">
+                <div className={cn("flex-1 min-w-0", rowLayout ? "flex items-center gap-3" : "space-y-1")}>
+                  <div className={cn("flex items-start justify-between gap-2", rowLayout && "w-2/5 shrink-0")}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium truncate">{i.product_name}</p>
                       <p className="text-xs text-muted-foreground">
@@ -407,17 +443,20 @@ const QuoteDrawer = () => {
                         {isX3QuoteLine(i) && x3UnitNumbers(items).length > 1 ? ` · Unit ${x3UnitNo(i)}` : ""}
                       </p>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => removeItem(i.id)}>
-                      <Trash2 className="w-4 h-4 text-destructive" />
-                    </Button>
+                    {!rowLayout && (
+                      <Button variant="ghost" size="icon" onClick={() => removeItem(i.id)}>
+                        <Trash2 className="w-4 h-4 text-destructive" />
+                      </Button>
+                    )}
                   </div>
-                  <div className="grid grid-cols-4 gap-1 text-[10px] text-muted-foreground">
+                  <div className={cn("space-y-1", rowLayout && "min-w-0 flex-1")}>
+                  <div className={cn(LINE_GRID, "text-[10px] text-muted-foreground")}>
                     <span>Qty</span>
                     <span>Price incl. GST</span>
                     <span>GST %</span>
                     <span>Disc %</span>
                   </div>
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className={LINE_GRID}>
                     <Input
                       type="number"
                       min={1}
@@ -425,19 +464,19 @@ const QuoteDrawer = () => {
                       onChange={(e) =>
                         updateItem(i.id, { quantity: Math.max(1, Number(e.target.value) || 1) })
                       }
-                      className="h-8 text-xs"
+                      className="h-8 px-1.5 text-xs"
                     />
                     <Input
                       type="number"
                       value={i.unit_price}
                       onChange={(e) => updateItem(i.id, { unit_price: Number(e.target.value) || 0 })}
-                      className="h-8 text-xs"
+                      className="h-8 px-1.5 text-xs"
                     />
                     <Input
                       type="number"
                       value={i.gst_percent}
                       onChange={(e) => updateItem(i.id, { gst_percent: Number(e.target.value) || 0 })}
-                      className="h-8 text-xs"
+                      className="h-8 px-1.5 text-xs"
                     />
                     <Input
                       type="number"
@@ -446,7 +485,7 @@ const QuoteDrawer = () => {
                       onChange={(e) =>
                         updateItem(i.id, { discount_percent: Number(e.target.value) || 0 })
                       }
-                      className="h-8 text-xs"
+                      className="h-8 px-1.5 text-xs"
                     />
                   </div>
                   {(() => {
@@ -462,36 +501,33 @@ const QuoteDrawer = () => {
                       </div>
                     );
                   })()}
+                  </div>
+                  {rowLayout && (
+                    <Button variant="ghost" size="icon" onClick={() => removeItem(i.id)}>
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
           </div>
         </ScrollArea>
 
-        <div className="pt-3 space-y-1 text-sm">
+        <div className="pt-2 space-y-1 text-sm">
           <Separator className="mb-2" />
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Taxable value (excl. GST)</span>
-            <span>{money(subtotal)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">GST</span>
-            <span>{money(gstTotal)}</span>
-          </div>
-          {meta.handlingCharges > 0 && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Handling / packaging</span>
-              <span>{money(meta.handlingCharges)}</span>
-            </div>
-          )}
-          <div className="flex justify-between text-base font-bold">
-            <span>Total</span>
-            <span>{money(grandTotal + (Number(meta.handlingCharges) || 0))}</span>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-xs text-muted-foreground">
+              Taxable {money(subtotal)} · GST {money(gstTotal)}
+              {meta.handlingCharges > 0 ? ` · Handling ${money(meta.handlingCharges)}` : ""}
+            </span>
+            <span className="text-base font-bold">
+              Total {money(grandTotal + (Number(meta.handlingCharges) || 0))}
+            </span>
           </div>
           {!hasX3 && (
-            <div className="pt-2">
-              <p className="mb-1 text-xs text-muted-foreground">Quote type for PDF / Excel / Share</p>
-              <div className="grid grid-cols-2 gap-1 rounded-md border p-1" role="radiogroup" aria-label="Quote type">
+            <div className="flex items-center gap-2 pt-1">
+              <span className="shrink-0 text-xs text-muted-foreground">Quote type</span>
+              <div className="grid flex-1 grid-cols-2 gap-1 rounded-md border p-1" role="radiogroup" aria-label="Quote type for PDF, Excel and Share">
                 {QUOTE_PRICE_FORMATS.map((f) => (
                   <button
                     key={f.value}
@@ -513,7 +549,7 @@ const QuoteDrawer = () => {
               </div>
             </div>
           )}
-          <div className="flex gap-2 pt-3">
+          <div className="flex gap-2 pt-2">
             <Button className="flex-1" onClick={saveQuote} disabled={!items.length || saving}>
               <Save className="w-4 h-4 mr-1" /> {meta.quoteId ? "Update" : "Save"}
             </Button>

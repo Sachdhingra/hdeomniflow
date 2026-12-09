@@ -53,6 +53,11 @@ verify_jwt = false
 [functions.daily-admin-summary]
 verify_jwt = false
 
+# Called by the office PC import script (x-gem-ingest-secret only, no user JWT);
+# the function checks that secret itself.
+[functions.gem-bids-ingest]
+verify_jwt = false
+
 # Called by Bolna (AI phone agent) after each call; it checks ?token= itself.
 [functions.bolna-webhook]
 verify_jwt = false

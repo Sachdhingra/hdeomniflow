@@ -1,5 +1,5 @@
 // Website product photos for the Product Library quote builder.
-// Reads the catalogue the HDE website publishes (hdefurniture.netlify.app,
+// Reads the catalogue the HDE website publishes (hdefurniture.online,
 // generated from interio.com by hdewebsite/tools/scrape_interio.py) server-side,
 // so Omniflow never runs the website's script and isn't blocked by CORS.
 //   { action: "catalog" }      -> { updated, products: [{ id, sku, name, image, remoteImage, codes, names }] }
@@ -7,9 +7,10 @@
 //   { action: "image", url }   -> { data: <base64>, type } for embedding in the Excel quote
 // Only the website and interio.com hosts are fetched; signed-in staff only (verify_jwt).
 
-const WEBSITE = "https://hdefurniture.netlify.app";
+const WEBSITE = "https://hdefurniture.online";
+const OLD_WEBSITE = "https://hdefurniture.netlify.app"; // former address, now redirects here
 const CATALOG_URL = `${WEBSITE}/assets/js/catalog.js`;
-const IMAGE_HOSTS = new Set(["hdefurniture.netlify.app", "interio.com", "www.interio.com"]);
+const IMAGE_HOSTS = new Set(["hdefurniture.online", "www.hdefurniture.online", "interio.com", "www.interio.com"]);
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const CACHE_MS = 10 * 60 * 1000;
 
@@ -92,9 +93,11 @@ function toBase64(bytes: Uint8Array): string {
 
 async function loadImage(url: unknown) {
   if (typeof url !== "string") return json({ error: "url required" }, 400);
+  // Links saved under the former address go straight to the current one.
+  if (url.startsWith(`${OLD_WEBSITE}/`)) url = `${WEBSITE}/${url.slice(OLD_WEBSITE.length + 1)}`;
   let target: URL;
   try {
-    target = new URL(url);
+    target = new URL(url as string);
   } catch {
     return json({ error: "Invalid url" }, 400);
   }

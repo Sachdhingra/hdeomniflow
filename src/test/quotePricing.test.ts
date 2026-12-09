@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { lineTotal, priceBreakdown, quoteTotals } from "@/lib/productLibrary";
-import { buildCatalogIndex, codeCandidates, findWebsiteProduct, parseCatalogScript, websiteImageOf } from "@/lib/websiteCatalog";
+import {
+  buildCatalogIndex,
+  codeCandidates,
+  currentSiteUrl,
+  findWebsiteProduct,
+  isWebsiteImageUrl,
+  parseCatalogScript,
+  websiteImageOf,
+} from "@/lib/websiteCatalog";
 
 describe("quote pricing with GST-inclusive Omniflow prices", () => {
   it("works back to the basic price and lands on the same inclusive price", () => {
@@ -38,7 +46,7 @@ describe("website catalogue matching", () => {
       id: "56101508sd08429",
       sku: "56101508SD08429",
       name: "Kreative Single Bed Foam Mattress",
-      image: "https://hdefurniture.netlify.app/assets/img/products/56101508sd08429.jpg",
+      image: "https://hdefurniture.online/assets/img/products/56101508sd08429.jpg",
       remoteImage: "https://interio.com/media/a.jpg",
     },
     {
@@ -52,7 +60,7 @@ describe("website catalogue matching", () => {
 
   it("matches the Interio line code case-insensitively", () => {
     const hit = findWebsiteProduct(index, { codes: ["ZentiaSku", "56101508sd08429"] });
-    expect(websiteImageOf(hit)).toContain("hdefurniture.netlify.app");
+    expect(websiteImageOf(hit)).toContain("hdefurniture.online");
   });
 
   it("falls back to an exact product name and to the remote image", () => {
@@ -74,7 +82,7 @@ describe("website catalogue: options and prefixed Omniflow SKUs", () => {
       id: "56101515sd00658",
       sku: "56101515SD00658",
       name: "Stud Engineered Wood Bed with Pullout Storage",
-      image: "https://hdefurniture.netlify.app/assets/img/products/56101515sd00658.jpg",
+      image: "https://hdefurniture.online/assets/img/products/56101515sd00658.jpg",
       remoteImage: null,
       codes: ["56101515sd00658", "56101515sd00657"],
       names: ["Stud King Size Engineered Wood Bed With Pullout Storage"],
@@ -106,8 +114,19 @@ window.HDE_CATALOG = { updated: "2026-10-05", rooms: {"bedroom": {"id": "x"}}, p
 ] };`;
     const products = parseCatalogScript(script);
     expect(products).toHaveLength(1);
-    expect(products[0].image).toBe("https://hdefurniture.netlify.app/assets/img/products/56101515sd00658.jpg");
+    expect(products[0].image).toBe("https://hdefurniture.online/assets/img/products/56101515sd00658.jpg");
     const hit = findWebsiteProduct(buildCatalogIndex(products), { codes: ["NEW2025-56101515SD00657"] });
     expect(hit?.id).toBe("56101515sd00658");
+  });
+});
+
+describe("website address", () => {
+  it("moves photo links saved under the old Netlify address to hdefurniture.online", () => {
+    expect(currentSiteUrl("https://hdefurniture.netlify.app/assets/img/products/a.jpg")).toBe(
+      "https://hdefurniture.online/assets/img/products/a.jpg",
+    );
+    expect(currentSiteUrl("https://interio.com/media/a.jpg")).toBe("https://interio.com/media/a.jpg");
+    expect(isWebsiteImageUrl("https://hdefurniture.online/assets/img/products/a.jpg")).toBe(true);
+    expect(isWebsiteImageUrl("https://hdefurniture.netlify.app/assets/img/products/a.jpg")).toBe(true);
   });
 });
