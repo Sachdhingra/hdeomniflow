@@ -962,6 +962,48 @@ export type Database = {
           },
         ]
       }
+      coach_action_log: {
+        Row: {
+          area: string
+          created_at: string
+          id: string
+          next_date: string | null
+          note: string | null
+          outcome: string
+          ref_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          created_at?: string
+          id?: string
+          next_date?: string | null
+          note?: string | null
+          outcome: string
+          ref_id: string
+          user_id: string
+        }
+        Update: {
+          area?: string
+          created_at?: string
+          id?: string
+          next_date?: string | null
+          note?: string | null
+          outcome?: string
+          ref_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coach_action_log_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_purchases: {
         Row: {
           created_at: string
@@ -5431,6 +5473,16 @@ export type Database = {
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       lead_deal_stage_rank: { Args: { p_stage: string }; Returns: number }
       link_loyalty_app_user: { Args: { _phone: string }; Returns: string }
+      open_lead_deal: { Args: { p_lead_id: string }; Returns: Json }
+      record_deal_action: {
+        Args: {
+          p_lead_id: string
+          p_next_date?: string
+          p_note?: string
+          p_outcome: string
+        }
+        Returns: Json
+      }
       record_google_review: {
         Args: { p_feedback_id: string; p_source?: string }
         Returns: Json
@@ -5456,6 +5508,10 @@ export type Database = {
       register_staff_push_device: {
         Args: { _player_id: string; _role?: string; _user_agent?: string }
         Returns: undefined
+      }
+      reschedule_service_job: {
+        Args: { p_job_id: string; p_next_date: string; p_note?: string }
+        Returns: Json
       }
       rpc_set_anniversary_date: { Args: { p_date: string }; Returns: undefined }
       submit_kiosk_feedback: {
