@@ -48,7 +48,7 @@ const db = () => createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSessi
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "content-type, x-internal-secret",
+  "Access-Control-Allow-Headers": "content-type, x-internal-secret, authorization",
 };
 
 const json = (body: unknown, status = 200) =>
@@ -193,9 +193,16 @@ async function visitTargetAlerts(monthStart: string, sent: Set<string>): Promise
   return pushes;
 }
 
+// Accepts the cron secret as x-internal-secret (pg_cron) or as a bearer token (managed schedules).
+function isAuthorized(req: Request): boolean {
+  if (!INTERNAL_SECRET) return false;
+  if (req.headers.get("x-internal-secret") === INTERNAL_SECRET) return true;
+  return req.headers.get("authorization") === `Bearer ${INTERNAL_SECRET}`;
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
-  if (!INTERNAL_SECRET || req.headers.get("x-internal-secret") !== INTERNAL_SECRET) {
+  if (!isAuthorized(req)) {
     return json({ error: "unauthorized" }, 401);
   }
   if (!SUPABASE_URL || !SERVICE_ROLE) {
