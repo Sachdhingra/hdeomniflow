@@ -96,7 +96,7 @@ const OUTCOME_LABEL: Record<DealOutcome, string> = {
 export function dealActionsFor(stage: DealStage): QueueAction[] {
   if (!OPEN_STAGES.includes(stage)) return [];
   const moves = (Object.keys(TRANSITIONS) as DealOutcome[])
-    .filter(o => TRANSITIONS[o]!.includes(stage))
+    .filter(o => (TRANSITIONS[o] ?? []).includes(stage))
     .map(o => ({ key: o, label: OUTCOME_LABEL[o] }) as QueueAction);
   const actions: QueueAction[] = [...moves, { key: "won", label: "Won", tone: "primary" }, { key: "lost", label: "Lost", needs: "note", tone: "danger" }, { key: "snooze", label: "Snooze", needs: "date", tone: "neutral" }];
   return actions;

@@ -37,11 +37,13 @@ import {
 import { computeVisitProgress, monthBounds, monthStartOf, type VisitEvent, type VisitTargetRow } from "../_shared/visit-targets.ts";
 import { istDateString } from "../_shared/coach-metrics.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const INTERNAL_SECRET = Deno.env.get("LOYALTY_CRON_SECRET") ?? "";
 
-const supabase = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
+// Created per request, after the configuration check, so a missing variable returns an error
+// instead of crashing the function at load.
+const db = () => createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -55,6 +57,7 @@ const json = (body: unknown, status = 200) =>
 
 // Every queue item across all owners, computed exactly as the app computes its own list.
 async function loadAllItems(today: string, now: number): Promise<QueueItem[]> {
+  const supabase = db();
   const all: QueueItem[] = [];
 
   const { data: dealRows, error: de } = await supabase
@@ -125,7 +128,7 @@ async function loadAllItems(today: string, now: number): Promise<QueueItem[]> {
 // Already-sent keys: "itemKey|recipient|sentOn". Covers this month, so both the daily queue
 // alerts and the once-a-month visit-target alert are checked against one set.
 async function loadSent(monthStart: string): Promise<Set<string>> {
-  const { data, error } = await supabase
+  const { data, error } = await db()
     .from("queue_alert_log")
     .select("item_key,recipient,sent_on")
     .gte("sent_on", monthStart);
@@ -148,6 +151,7 @@ async function sendPush(target: Record<string, unknown>, title: string, message:
 }
 
 async function visitTargetAlerts(monthStart: string, sent: Set<string>): Promise<number> {
+  const supabase = db();
   const bounds = monthBounds(monthStart);
   const [{ data: targets, error: te }, { data: events, error: ee }] = await Promise.all([
     supabase.from("visit_targets").select("user_id,target_visits").eq("month", monthStart),
@@ -194,6 +198,9 @@ Deno.serve(async req => {
   if (!INTERNAL_SECRET || req.headers.get("x-internal-secret") !== INTERNAL_SECRET) {
     return json({ error: "unauthorized" }, 401);
   }
+  if (!SUPABASE_URL || !SERVICE_ROLE) {
+    return json({ error: "server configuration missing" }, 500);
+  }
 
   try {
     const now = Date.now();
@@ -225,7 +232,7 @@ Deno.serve(async req => {
       if (delivered === 0) continue;
       queuePushes++;
       const rows = g.items.map(i => ({ item_key: i.key, recipient: recipientKey(g.recipient), sent_on: today }));
-      const { error } = await supabase.from("queue_alert_log").upsert(rows, { onConflict: "item_key,recipient,sent_on", ignoreDuplicates: true });
+      const { error } = await db().from("queue_alert_log").upsert(rows, { onConflict: "item_key,recipient,sent_on", ignoreDuplicates: true });
       if (error) console.error("queue_alert_log insert failed", error.message);
       itemsLogged += rows.length;
     }
