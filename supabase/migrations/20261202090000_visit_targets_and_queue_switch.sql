@@ -13,10 +13,10 @@ $do$;
 -- 2. Monthly visit targets per salesperson. Visits booked are counted from deal history,
 --    so the target is the only thing stored here.
 CREATE TABLE IF NOT EXISTS public.visit_targets (
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   month date NOT NULL CHECK (EXTRACT(DAY FROM month) = 1),
   target_visits integer NOT NULL CHECK (target_visits >= 0),
-  updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, month)
 );

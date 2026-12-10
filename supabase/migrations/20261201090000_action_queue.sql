@@ -10,7 +10,7 @@ ALTER TABLE public.lead_deal_history ADD CONSTRAINT lead_deal_history_change_sou
 -- 2. Audit log of every queue action (sales outcomes and service reschedules).
 CREATE TABLE IF NOT EXISTS public.coach_action_log (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   area text NOT NULL CHECK (area IN ('sales','service')),
   ref_id uuid NOT NULL,
   outcome text NOT NULL,
