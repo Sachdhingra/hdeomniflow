@@ -2,7 +2,9 @@
 - [x] Apply the supplied action-queue migration with profile references
 - [x] Apply the supplied trimmed visit-target and queue-alert migrations
 - [x] Deploy and probe the supplied queue-alerts function (no-secret 401; secret-authenticated 200)
-- [ ] Remove staff-agent-tick and create queue-alerts-work-hours (blocked: legacy job is not managed; schedule tools cannot send the required custom secret header)
+- [x] Disable old coach dispatch with the bigint no-op, keeping its schedule unchanged
+- [x] Add and verify queue-alerts bearer authentication (no-auth 401; bearer 200)
+- [ ] Create queue-alerts-work-hours (blocked: managed schedules use a separate credential; requires approval to add managed authentication alongside the requested secret checks)
 - [x] Add admin-only GeM tables and atomic scrape-only ingestion
 - [x] Add GeM import endpoint and daily 09:00 IST closing reminder
 - [x] Add admin GeM feed, filters, editing, and filtered downloads
