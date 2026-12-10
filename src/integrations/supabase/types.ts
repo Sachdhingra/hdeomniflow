@@ -4051,6 +4051,28 @@ export type Database = {
           },
         ]
       }
+      queue_alert_log: {
+        Row: {
+          created_at: string
+          item_key: string
+          recipient: string
+          sent_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_key: string
+          recipient: string
+          sent_on: string
+        }
+        Update: {
+          created_at?: string
+          item_key?: string
+          recipient?: string
+          sent_on?: string
+        }
+        Relationships: []
+      }
       quote_items: {
         Row: {
           created_at: string
@@ -5079,6 +5101,49 @@ export type Database = {
         }
         Relationships: []
       }
+      visit_targets: {
+        Row: {
+          month: string
+          source: string
+          target_visits: number
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          month: string
+          source?: string
+          target_visits: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          month?: string
+          source?: string
+          target_visits?: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visit_targets_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_targets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       website_gallery: {
         Row: {
           active: boolean
@@ -5239,6 +5304,10 @@ export type Database = {
         Returns: number
       }
       _invoke_staff_push: { Args: { _payload: Json }; Returns: number }
+      _recalc_visit_target: {
+        Args: { p_month: string; p_user: string }
+        Returns: number
+      }
       _staff_push_enabled: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -5474,6 +5543,11 @@ export type Database = {
       lead_deal_stage_rank: { Args: { p_stage: string }; Returns: number }
       link_loyalty_app_user: { Args: { _phone: string }; Returns: string }
       open_lead_deal: { Args: { p_lead_id: string }; Returns: Json }
+      recalc_visit_target_for: {
+        Args: { p_month: string; p_user: string }
+        Returns: number
+      }
+      recalc_visit_targets: { Args: { p_month?: string }; Returns: number }
       record_deal_action: {
         Args: {
           p_lead_id: string

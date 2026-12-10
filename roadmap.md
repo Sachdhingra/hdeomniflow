@@ -1,7 +1,8 @@
 # Roadmap
 - [x] Apply the supplied action-queue migration with profile references
-- [ ] Apply visit-target and queue-alert migrations (blocked: migration 2 rejected for cron-internals access; migration 3 not attempted)
-- [ ] Deploy and probe queue-alerts (blocked: missing dependent tables and unchanged source conflicts with the no-non-null-assertions coding rule)
+- [x] Apply the supplied trimmed visit-target and queue-alert migrations
+- [x] Deploy and probe the supplied queue-alerts function (no-secret 401; secret-authenticated 200)
+- [ ] Remove staff-agent-tick and create queue-alerts-work-hours (blocked: legacy job is not managed; schedule tools cannot send the required custom secret header)
 - [x] Add admin-only GeM tables and atomic scrape-only ingestion
 - [x] Add GeM import endpoint and daily 09:00 IST closing reminder
 - [x] Add admin GeM feed, filters, editing, and filtered downloads

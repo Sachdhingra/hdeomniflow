@@ -10,3 +10,4 @@
 - Product bulk upload merges on code within the same category name (reviving soft-deleted or suffixed rows); the same code in another category stays a separate listing, because price lists list items in several categories at different prices.
 - GeM imports use a service-role-only atomic database function that refreshes scraped fields but preserves workflow fields; assignments reference existing staff profiles and must target admins, keeping managed auth tables unmodified.
 - Action-queue sales outcomes and service reschedules use database functions with an audit log tied to existing profiles, because date limits and ownership checks must run on the server.
+- Queue alerts share pure action-queue, visit-target and IST calculations in the edge shared directory, because scheduled decisions must use the same rules and month boundaries.
