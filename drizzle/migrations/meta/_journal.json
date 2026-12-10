@@ -57,6 +57,13 @@
       "when": 1796895816057,
       "tag": "0007_queue_alerts_and_auto_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796904541046,
+      "tag": "0008_disable_old_coach_tick",
+      "breakpoints": true
     }
   ]
 }
