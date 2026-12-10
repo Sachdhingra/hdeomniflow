@@ -206,6 +206,9 @@ Deno.serve(async req => {
     const now = Date.now();
     const today = istDateString(new Date(now));
     const monthStart = monthStartOf(new Date(now));
+    // Keep automatic visit targets current (also covers the first run of a new month).
+    const { error: rpcError } = await db().rpc("recalc_visit_targets");
+    if (rpcError) throw rpcError;
     const sent = await loadSent(monthStart);
 
     // Group overdue items by recipient, skipping anything already sent for today.

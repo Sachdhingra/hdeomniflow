@@ -117,63 +117,11 @@ REVOKE ALL ON FUNCTION public.recalc_visit_targets(date) FROM PUBLIC, anon, auth
 REVOKE ALL ON FUNCTION public.recalc_visit_target_for(uuid, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.recalc_visit_target_for(uuid, date) TO authenticated;
 
--- 5. Cron. Targets refresh at 00:30 IST. Queue alerts run every 30 minutes, 9:30 am to 7 pm IST.
-CREATE OR REPLACE FUNCTION public._invoke_queue_alerts()
-RETURNS bigint
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public, extensions, vault
-AS $fn$
-DECLARE
-  v_url        text;
-  v_secret     text;
-  v_request_id bigint;
-BEGIN
-  v_url := current_setting('app.supabase_functions_url', true);
-  IF COALESCE(v_url, '') = '' THEN
-    v_url := 'https://cdrgbhnntonyofqkhzpm.supabase.co/functions/v1';
-  END IF;
-
-  v_secret := current_setting('app.loyalty_cron_secret', true);
-  IF COALESCE(v_secret, '') = '' THEN
-    SELECT decrypted_secret INTO v_secret
-    FROM vault.decrypted_secrets
-    WHERE name = 'LOYALTY_CRON_SECRET'
-    LIMIT 1;
-  END IF;
-
-  IF COALESCE(v_secret, '') = '' THEN
-    RAISE WARNING 'queue-alerts not dispatched: LOYALTY_CRON_SECRET is set in neither app.loyalty_cron_secret nor vault';
-    RETURN NULL;
-  END IF;
-
-  SELECT net.http_post(
-    url     := v_url || '/queue-alerts',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-internal-secret', v_secret),
-    body    := '{"source":"cron"}'::jsonb
-  ) INTO v_request_id;
-
-  RETURN v_request_id;
-END;
-$fn$;
-
-REVOKE EXECUTE ON FUNCTION public._invoke_queue_alerts() FROM PUBLIC, anon, authenticated;
-
-DO $do$
-BEGIN
-  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'visit-targets-daily') THEN
-    PERFORM cron.unschedule('visit-targets-daily');
-  END IF;
-  PERFORM cron.schedule('visit-targets-daily', '0 19 * * *', $cron$ SELECT public.recalc_visit_targets(); $cron$);
-
-  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'queue-alerts-work-hours') THEN
-    PERFORM cron.unschedule('queue-alerts-work-hours');
-  END IF;
-  PERFORM cron.schedule('queue-alerts-work-hours', '0,30 4-13 * * *', $cron$ SELECT public._invoke_queue_alerts(); $cron$);
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'pg_cron schedule skipped: %', SQLERRM;
-END;
-$do$;
+-- 5. Schedule (created with the platform's schedule tools, not in SQL):
+--    name:     queue-alerts-work-hours
+--    cron:     0,30 4-13 * * *   (every 30 min, 9:30 am to 7 pm IST)
+--    request:  POST {project}/functions/v1/queue-alerts, header x-internal-secret = LOYALTY_CRON_SECRET
+--    queue-alerts also refreshes visit targets at the start of each run, so no separate daily job is needed.
 
 -- Backfill this month's automatic targets for every salesperson.
 SELECT public.recalc_visit_targets();

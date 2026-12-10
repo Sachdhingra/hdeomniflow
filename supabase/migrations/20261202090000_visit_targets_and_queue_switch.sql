@@ -1,16 +1,7 @@
--- 1. Switch off the scheduled coach check-ins. The in-Omni action queue replaces them.
---    The chat helper and the day-summary code are untouched.
-DO $do$
-BEGIN
-  IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'staff-agent-tick') THEN
-    PERFORM cron.unschedule('staff-agent-tick');
-  END IF;
-EXCEPTION WHEN OTHERS THEN
-  RAISE NOTICE 'pg_cron unschedule skipped: %', SQLERRM;
-END;
-$do$;
+-- Scheduled jobs are NOT managed in SQL here. Switch off 'staff-agent-tick' (the old coach
+-- check-ins) with the platform's schedule tools. The chat helper and day-summary code are untouched.
 
--- 2. Monthly visit targets per salesperson. Visits booked are counted from deal history,
+-- 1. Monthly visit targets per salesperson. Visits booked are counted from deal history,
 --    so the target is the only thing stored here.
 CREATE TABLE IF NOT EXISTS public.visit_targets (
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
