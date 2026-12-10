@@ -44,6 +44,7 @@ const ChatPage = lazy(() => import("@/pages/ChatPage"));
 const AIAssistantPage = lazy(() => import("@/pages/AIAssistantPage"));
 const JarvisPage = lazy(() => import("@/pages/JarvisPage"));
 const MyDayCoach = lazy(() => import("@/pages/MyDayCoach"));
+const ActionQueue = lazy(() => import("@/pages/ActionQueue"));
 const AdminCoachEfficiency = lazy(() => import("@/pages/AdminCoachEfficiency"));
 const AdminDaySummary = lazy(() => import("@/pages/AdminDaySummary"));
 const AttendancePage = lazy(() => import("@/pages/AttendancePage"));
@@ -125,6 +126,7 @@ const AppRoutes = () => {
             <Route path="/outreach" element={<LeadOutreach />} />
             <Route path="/admin/templates" element={<AdminMessageTemplates />} />
             <Route path="/admin/coach-efficiency" element={<AdminCoachEfficiency />} />
+            <Route path="/action-queue" element={<ActionQueue />} />
             <Route path="/admin/day-summary" element={<AdminDaySummary />} />
             <Route path="/admin/funnel-analytics" element={<AdminFunnelAnalytics />} />
             <Route path="/accounts/approvals" element={<AccountsApprovals />} />
@@ -155,6 +157,7 @@ const AppRoutes = () => {
             <Route path="/products" element={<ProductsView />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/my-day" element={<MyDayCoach />} />
+            <Route path="/action-queue" element={<ActionQueue />} />
             <Route path="/jarvis" element={<JarvisPage />} />
           </>
         );
@@ -171,6 +174,7 @@ const AppRoutes = () => {
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/ai-assistant" element={<AIAssistantPage />} />
             <Route path="/my-day" element={<MyDayCoach />} />
+            <Route path="/action-queue" element={<ActionQueue />} />
             <Route path="/jarvis" element={<JarvisPage />} />
             <Route path="/calendar" element={<ServiceCalendar />} />
             <Route path="/kreation-x3" element={<KreationX3Calculator />} />
@@ -187,6 +191,7 @@ const AppRoutes = () => {
             <Route path="/products" element={<ProductsView />} />
             <Route path="/chat" element={<ChatPage />} />
             <Route path="/my-day" element={<MyDayCoach />} />
+            <Route path="/action-queue" element={<ActionQueue />} />
             <Route path="/ai-assistant" element={<AIAssistantPage />} />
             <Route path="/jarvis" element={<JarvisPage />} />
           </>
