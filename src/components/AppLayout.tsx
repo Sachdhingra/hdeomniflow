@@ -5,7 +5,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   Building2, LayoutDashboard, Users, Wrench, Navigation, MapPin,
   LogOut, Menu, X, ChevronRight, CalendarDays, BarChart3,
-  ClipboardList, FileText, MapPinned, FolderTree, Package, KanbanSquare, Bot, ShieldCheck, MessageSquare, TrendingUp, ShoppingBag, MessagesSquare, Sparkles, Clock, Star, Receipt, Trophy, UserCircle, BookUser, Boxes, Truck, Calculator, DoorOpen, CreditCard, Coins, BarChart2, AudioLines, BellRing, LibraryBig, MonitorPlay, GalleryHorizontalEnd, Globe
+  ClipboardList, FileText, MapPinned, FolderTree, Package, KanbanSquare, Bot, ShieldCheck, MessageSquare, TrendingUp, ShoppingBag, MessagesSquare, Sparkles, Clock, Star, Receipt, Trophy, UserCircle, BookUser, Boxes, Truck, Calculator, DoorOpen, CreditCard, Coins, BarChart2, AudioLines, BellRing, LibraryBig, MonitorPlay, GalleryHorizontalEnd, Globe, PhoneIncoming
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useStaffProfile } from "@/hooks/useStaffProfile";
@@ -103,6 +103,7 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
       { to: "/admin/push-notifications", label: "Push Notifications", icon: <BellRing className="w-5 h-5" /> },
       { to: "/admin/templates", label: "WhatsApp Templates", icon: <MessageSquare className="w-5 h-5" /> },
       { to: "/admin/day-summary", label: "Day Summary", icon: <ClipboardList className="w-5 h-5" /> },
+      { to: "/admin/ai-calls", label: "AI Calls", icon: <PhoneIncoming className="w-5 h-5" /> },
       { to: "/admin/coach-efficiency", label: "Coach Efficiency", icon: <Sparkles className="w-5 h-5" /> },
       { to: "/admin/funnel-analytics", label: "Funnel Analytics", icon: <TrendingUp className="w-5 h-5" /> },
       { to: "/admin/orders", label: "Orders", icon: <ShoppingBag className="w-5 h-5" /> },
