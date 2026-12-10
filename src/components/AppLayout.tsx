@@ -26,7 +26,6 @@ import FieldAgentGpsGuard from "@/components/FieldAgentGpsGuard";
 import JarvisFloatingButton from "@/components/JarvisFloatingButton";
 import QueueAlerts from "@/components/QueueAlerts";
 import AdminDaySummaryPopup from "@/components/admin/AdminDaySummaryPopup";
-import MorningBriefing from "@/components/MorningBriefing";
 import LoyaltyAlertNotifier from "@/components/LoyaltyAlertNotifier";
 import StaffPushRegistrar from "@/components/StaffPushRegistrar";
 
@@ -295,7 +294,6 @@ const AppLayout = ({ children }: { children: ReactNode }) => {
       <DiscountCalculator />
       <FieldAgentGpsGuard />
       <JarvisFloatingButton />
-      <MorningBriefing />
       <QueueAlerts />
       {user.role === "admin" && <AdminDaySummaryPopup />}
     </div>

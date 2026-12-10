@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeVisitProgress, monthBounds, monthStartOf } from "@/lib/visitTargets";
+import { autoTargetFor, computeVisitProgress, monthBounds, monthStartOf } from "@/lib/visitTargets";
 
 describe("visit targets", () => {
   it("uses IST month boundaries", () => {
@@ -46,5 +46,15 @@ describe("visit targets", () => {
       monthBounds("2026-12-01"),
     );
     expect(rows[0].pct).toBe(100);
+  });
+});
+
+describe("automatic visit target", () => {
+  it("is 30% of assigned leads, rounded up, never below 2", () => {
+    expect(autoTargetFor(0)).toBe(2);
+    expect(autoTargetFor(5)).toBe(2); // 1.5 -> floor of 2
+    expect(autoTargetFor(10)).toBe(3); // exactly 3, no float drift
+    expect(autoTargetFor(11)).toBe(4); // 3.3 -> 4
+    expect(autoTargetFor(100)).toBe(30);
   });
 });

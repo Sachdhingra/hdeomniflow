@@ -5,6 +5,7 @@ import { computeVisitProgress, monthBounds, type VisitEvent, type VisitProgressR
 
 export interface VisitProgressItem extends VisitProgressRow {
   name: string;
+  source: "auto" | "manual" | null;
 }
 
 // Visits booked and quotes sent per salesperson for one IST month, against each target.
@@ -34,7 +35,7 @@ export function useVisitProgress(monthStart: string, scope: "me" | "all") {
         }
 
         const [tRes, eRes] = await Promise.all([
-          db.from("visit_targets").select("user_id,target_visits").eq("month", monthStart),
+          db.from("visit_targets").select("user_id,target_visits,source").eq("month", monthStart),
           db
             .from("lead_deal_history")
             .select("changed_by_id,new_stage,changed_at")
@@ -52,6 +53,7 @@ export function useVisitProgress(monthStart: string, scope: "me" | "all") {
           bounds,
         );
 
+        const sourceOf = new Map(((tRes.data ?? []) as any[]).map(t => [t.user_id, t.source as "auto" | "manual"]));
         const ids = progress.map(p => p.user_id);
         const names: Record<string, string> = {};
         if (ids.length) {
@@ -63,7 +65,7 @@ export function useVisitProgress(monthStart: string, scope: "me" | "all") {
         if (!cancelled) {
           setRows(
             progress
-              .map(p => ({ ...p, name: names[p.user_id] ?? "Salesperson" }))
+              .map(p => ({ ...p, name: names[p.user_id] ?? "Salesperson", source: sourceOf.get(p.user_id) ?? null }))
               .sort((a, b) => b.booked - a.booked || a.name.localeCompare(b.name)),
           );
         }
@@ -84,7 +86,7 @@ export function useVisitProgress(monthStart: string, scope: "me" | "all") {
     async (userId: string, target: number) => {
       if (!user) return "Not signed in";
       const { error: e } = await (supabase as any).from("visit_targets").upsert(
-        { user_id: userId, month: monthStart, target_visits: target, updated_by: user.id, updated_at: new Date().toISOString() },
+        { user_id: userId, month: monthStart, target_visits: target, source: "manual", updated_by: user.id, updated_at: new Date().toISOString() },
         { onConflict: "user_id,month" },
       );
       if (e) return e.message ?? "Could not save the target";
@@ -94,5 +96,19 @@ export function useVisitProgress(monthStart: string, scope: "me" | "all") {
     [user, monthStart, reload],
   );
 
-  return { rows, loading, error, reload, saveTarget };
+  // Drop a manual override and go back to the lead-based target.
+  const resetToAuto = useCallback(
+    async (userId: string) => {
+      const db = supabase as any;
+      const { error: ue } = await db.from("visit_targets").update({ source: "auto" }).eq("user_id", userId).eq("month", monthStart);
+      if (ue) return ue.message ?? "Could not reset the target";
+      const { error: re } = await db.rpc("recalc_visit_target_for", { p_user: userId, p_month: monthStart });
+      if (re) return re.message ?? "Could not recalculate the target";
+      reload();
+      return null;
+    },
+    [monthStart, reload],
+  );
+
+  return { rows, loading, error, reload, saveTarget, resetToAuto };
 }

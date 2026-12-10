@@ -7,6 +7,7 @@ import {
   rankQueue,
   salesItems,
   serviceItems,
+  recipientFor,
   untouchedLeadItems,
   summarizeQueue,
   type DealLite,
@@ -194,5 +195,17 @@ describe("untouched leads", () => {
   it("ignores leads touched recently or already in the pipeline", () => {
     expect(untouchedLeadItems([lead({ last_follow_up: daysAgoIso(1) })], new Set(), NOW)).toEqual([]);
     expect(untouchedLeadItems([lead()], new Set(["N1"]), NOW)).toEqual([]);
+  });
+});
+
+describe("who hears about an item", () => {
+  const base = { id: "x", refId: "x", title: "t", reason: "r", ageDays: 3, escalated: true, value: 0, route: "/", actions: [] };
+  it("sends sales items to the owner and drops ownerless leads", () => {
+    expect(recipientFor({ ...base, key: "sales:1", area: "sales", ownerId: "U1" } as any)).toEqual({ kind: "user", id: "U1" });
+    expect(recipientFor({ ...base, key: "sales:2", area: "sales", ownerId: null } as any)).toBeNull();
+  });
+  it("sends unassigned service jobs to the service head and approvals to accounts", () => {
+    expect(recipientFor({ ...base, key: "service:1", area: "service", ownerId: null } as any)).toEqual({ kind: "role", id: "service_head" });
+    expect(recipientFor({ ...base, key: "accounts:bill:1", area: "accounts", ownerId: null } as any)).toEqual({ kind: "role", id: "accounts" });
   });
 });

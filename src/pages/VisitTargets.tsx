@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast";
 const VisitTargets = () => {
   const [monthValue, setMonthValue] = useState(() => monthStartOf(new Date()).slice(0, 7));
   const monthStart = `${monthValue}-01`;
-  const { rows, loading, error, saveTarget } = useVisitProgress(monthStart, "all");
+  const { rows, loading, error, saveTarget, resetToAuto } = useVisitProgress(monthStart, "all");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -25,6 +25,14 @@ const VisitTargets = () => {
       ),
     [rows],
   );
+
+  const resetAuto = async (userId: string) => {
+    setBusy(userId);
+    const err = await resetToAuto(userId);
+    setBusy(null);
+    if (err) toast.error(err);
+    else toast.success("Back to the automatic target");
+  };
 
   const save = async (userId: string) => {
     const n = Number(drafts[userId]);
@@ -45,7 +53,7 @@ const VisitTargets = () => {
         <div className="flex-1">
           <h1 className="text-xl font-bold">Visits against target</h1>
           <p className="text-sm text-muted-foreground">
-            Visits booked count each time a deal moves to "visit booked", whether from the action queue or the pipeline.
+            Targets are set automatically: 30% of the leads assigned in the month, rounded up, never below 2. Set one by hand to override it.
           </p>
         </div>
         <label className="flex flex-col text-xs text-muted-foreground">
@@ -81,10 +89,12 @@ const VisitTargets = () => {
                 <div className="font-medium">{r.name}</div>
                 <div className="text-xs text-muted-foreground">
                   {r.booked} visits booked · {r.quotes} quotes · {r.target > 0 ? `${r.pct}% of target` : "no target set"}
+                  {" · "}
+                  <span className={r.source === "manual" ? "text-amber-600" : ""}>{r.source === "manual" ? "manual override" : "automatic"}</span>
                 </div>
               </div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                Target
+                {r.source === "manual" ? "Override" : "Target"}
                 <input
                   type="number"
                   min={0}
@@ -94,8 +104,13 @@ const VisitTargets = () => {
                 />
               </label>
               <Button size="sm" disabled={busy === r.user_id} onClick={() => save(r.user_id)}>
-                Save
+                Save override
               </Button>
+              {r.source === "manual" && (
+                <Button size="sm" variant="outline" disabled={busy === r.user_id} onClick={() => resetAuto(r.user_id)}>
+                  Use automatic
+                </Button>
+              )}
             </div>
             {r.target > 0 && (
               <div className="h-2 rounded-full bg-muted overflow-hidden">
