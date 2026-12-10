@@ -181,3 +181,40 @@ REVOKE ALL ON FUNCTION public.record_deal_action(uuid, text, text, date) FROM PU
 GRANT EXECUTE ON FUNCTION public.record_deal_action(uuid, text, text, date) TO authenticated;
 REVOKE ALL ON FUNCTION public.reschedule_service_job(uuid, date, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.reschedule_service_job(uuid, date, text) TO authenticated;
+
+-- 5. Start a deal from inside Omni. Deals used to start only from a WhatsApp "yes", so
+--    without that channel nothing would ever reach the queue. Idempotent per lead.
+CREATE OR REPLACE FUNCTION public.open_lead_deal(p_lead_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_today date := (now() AT TIME ZONE 'Asia/Kolkata')::date;
+  v_lead public.leads%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Not signed in'; END IF;
+  SELECT * INTO v_lead FROM public.leads WHERE id = p_lead_id AND deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Lead not found'; END IF;
+  IF NOT (public.has_role(v_uid, 'admin') OR v_lead.assigned_to = v_uid OR v_lead.created_by = v_uid) THEN
+    RAISE EXCEPTION 'This lead is not assigned to you';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.lead_deals WHERE lead_id = p_lead_id) THEN
+    RAISE EXCEPTION 'This lead is already in the pipeline';
+  END IF;
+
+  PERFORM set_config('app.lead_deal_change_source', 'coach', true);
+  INSERT INTO public.lead_deals (lead_id, stage, yes_received_at, stage_started_at, owner_id, next_step, next_step_due_date)
+  VALUES (p_lead_id, 'yes_received', now(), now(), COALESCE(v_lead.assigned_to, v_uid), 'Contact customer', v_today);
+
+  INSERT INTO public.coach_action_log (user_id, area, ref_id, outcome, note, next_date)
+  VALUES (v_uid, 'sales', p_lead_id, 'open_deal', NULL, v_today);
+
+  RETURN jsonb_build_object('stage', 'yes_received', 'next_step_due_date', v_today);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.open_lead_deal(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.open_lead_deal(uuid) TO authenticated;
