@@ -13,6 +13,7 @@ import {
   type QueueItem,
 } from "@/lib/actionQueue";
 import { toast } from "@/lib/toast";
+import VisitProgressCard from "@/components/VisitProgressCard";
 
 const AREA_LABEL: Record<QueueArea, string> = { sales: "Sales", service: "Service", accounts: "Accounts" };
 const inr = (n: number) => (n > 0 ? `₹${Math.round(n).toLocaleString("en-IN")}` : "");
@@ -187,7 +188,15 @@ const ActionQueue = () => {
   if (!user) return null;
 
   const onDeal: Parameters<typeof Row>[0]["onDeal"] = async (item, action, note, date) => {
-    const err = await q.recordDealAction(item.refId, action.key as DealOutcome, note, date);
+    const err =
+      action.key === "open_deal"
+        ? await q.openDeal(item.refId)
+        : await q.recordDealAction(item.refId, action.key as DealOutcome, note, date);
+    if (action.key === "open_deal") {
+      if (err) toast.error(err);
+      else toast.success("Added to the pipeline");
+      return;
+    }
     if (err) toast.error(err);
     else toast.success("Saved");
   };
@@ -208,6 +217,8 @@ const ActionQueue = () => {
           real record changes. Nothing can be dismissed without that.
         </p>
       </header>
+
+      {user.role === "sales" && <VisitProgressCard />}
 
       <div className="flex flex-wrap items-center gap-2 text-sm">
         {(["all", "sales", "service", "accounts"] as const).map(a => (
@@ -244,40 +255,6 @@ const ActionQueue = () => {
           />
         ))}
       </ul>
-
-      {q.qualify.length > 0 && (area === "all" || area === "sales") && !escalatedOnly && (
-        <section className="space-y-2 pt-2">
-          <h2 className="text-sm font-semibold">Leads to qualify</h2>
-          <p className="text-xs text-muted-foreground">
-            Working leads not in the pipeline yet. Mark a lead interested once the customer has said yes, and it moves into
-            the queue with a next step.
-          </p>
-          <ul className="space-y-2">
-            {q.qualify.map(l => (
-              <li key={l.id} className="flex items-center gap-3 p-3 border border-border rounded-lg bg-card">
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{l.customer_name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {[l.status.replace("_", " "), l.value > 0 ? `₹${Math.round(l.value).toLocaleString("en-IN")}` : ""]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  onClick={async () => {
-                    const err = await q.openDeal(l.id);
-                    if (err) toast.error(err);
-                    else toast.success("Added to the pipeline");
-                  }}
-                >
-                  Mark interested
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {isAdmin && (
         <p className="text-xs text-muted-foreground">

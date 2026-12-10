@@ -7,6 +7,7 @@ import {
   rankQueue,
   salesItems,
   serviceItems,
+  untouchedLeadItems,
   summarizeQueue,
   type DealLite,
 } from "@/lib/actionQueue";
@@ -165,5 +166,33 @@ describe("ranking and summary", () => {
       ...accountsItems([], [{ id: "B1", bill_reference: null, net_bill_amount: 1, created_at: daysAgoIso(0) }], NOW),
     ];
     expect(summarizeQueue(items)).toEqual({ total: 2, escalated: 1, byArea: { sales: 1, service: 0, accounts: 1 } });
+  });
+});
+
+describe("untouched leads", () => {
+  const lead = (over: Partial<Parameters<typeof untouchedLeadItems>[0][number]> = {}) => ({
+    id: "N1",
+    customer_name: "Kiran",
+    value: 30000,
+    status: "new",
+    last_follow_up: null,
+    created_at: daysAgoIso(4),
+    ownerId: "U1",
+    ...over,
+  });
+
+  it("prompts a lead untouched for 3 days, and escalates it 2 days later", () => {
+    const [item] = untouchedLeadItems([lead()], new Set(), NOW);
+    expect(item.reason).toContain("No touch for 4 days");
+    expect(item.ageDays).toBe(1);
+    expect(item.escalated).toBe(false);
+    expect(item.actions[0].key).toBe("open_deal");
+    const [old] = untouchedLeadItems([lead({ last_follow_up: daysAgoIso(6) })], new Set(), NOW);
+    expect(old.escalated).toBe(true);
+  });
+
+  it("ignores leads touched recently or already in the pipeline", () => {
+    expect(untouchedLeadItems([lead({ last_follow_up: daysAgoIso(1) })], new Set(), NOW)).toEqual([]);
+    expect(untouchedLeadItems([lead()], new Set(["N1"]), NOW)).toEqual([]);
   });
 });

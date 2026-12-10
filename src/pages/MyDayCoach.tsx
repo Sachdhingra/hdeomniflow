@@ -38,7 +38,7 @@ const MyDayCoach = () => {
         <div className="flex-1">
           <div className="font-semibold">My Day Coach</div>
           <div className="text-xs text-muted-foreground">
-            Hi {user.name}! I check in every 2 hours (11 am – 8 pm). Type, tap, or just talk to me — in any language.
+            Hi {user.name}! Your work for today is in the <a href="/action-queue" className="underline">Action queue</a>. Ask me anything here, in any language.
           </div>
         </div>
       </header>

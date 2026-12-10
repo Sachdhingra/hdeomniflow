@@ -7,9 +7,11 @@ import {
   salesItems,
   serviceItems,
   summarizeQueue,
+  untouchedLeadItems,
   type DealLite,
   type DealOutcome,
   type JobLite,
+  type LeadTouchLite,
   type QueueItem,
   type QueueSummary,
 } from "@/lib/actionQueue";
@@ -21,17 +23,8 @@ import { istDateString } from "../../supabase/functions/_shared/coach-metrics";
 
 export const todayIst = () => istDateString(new Date());
 
-export interface QualifyLead {
-  id: string;
-  customer_name: string;
-  value: number;
-  status: string;
-  ownerId: string | null;
-}
-
 export interface ActionQueueState {
   items: QueueItem[];
-  qualify: QualifyLead[];
   openDeal: (leadId: string) => Promise<string | null>;
   summary: QueueSummary;
   ownerNames: Record<string, string>;
@@ -51,7 +44,6 @@ export function useActionQueue(): ActionQueueState {
   const wantsAccounts = role === "accounts" || isAdmin;
 
   const [items, setItems] = useState<QueueItem[]>([]);
-  const [qualify, setQualify] = useState<QualifyLead[]>([]);
   const [ownerNames, setOwnerNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +82,36 @@ export function useActionQueue(): ActionQueueState {
             owner_id: r.owner_id,
           }));
           all.push(...salesItems(deals, today, now));
+
+          // Working leads with no touch for a few days and no deal yet: prompt them in.
+          let q = (supabase as any)
+            .from("leads")
+            .select("id,customer_name,value_in_rupees,status,last_follow_up,created_at,assigned_to")
+            .is("deleted_at", null)
+            .in("status", ["new", "contacted", "follow_up"])
+            .order("value_in_rupees", { ascending: false })
+            .limit(80);
+          if (!isAdmin) q = q.eq("assigned_to", user.id);
+          const { data: leadRows, error: le } = await q;
+          if (le) throw le;
+          const leads: LeadTouchLite[] = (leadRows ?? []).map((l: any) => ({
+            id: l.id,
+            customer_name: l.customer_name ?? "Customer",
+            value: l.value_in_rupees,
+            status: l.status,
+            last_follow_up: l.last_follow_up,
+            created_at: l.created_at,
+            ownerId: l.assigned_to ?? null,
+          }));
+          const ids = leads.map(l => l.id);
+          const inPipeline = new Set<string>();
+          if (ids.length) {
+            const { data: dealRows, error: de } = await (supabase as any)
+              .from("lead_deals").select("lead_id").in("lead_id", ids);
+            if (de) throw de;
+            (dealRows ?? []).forEach((d: any) => inPipeline.add(d.lead_id));
+          }
+          all.push(...untouchedLeadItems(leads, inPipeline, now));
         }
 
         if (wantsService) {
@@ -120,7 +142,7 @@ export function useActionQueue(): ActionQueueState {
           all.push(...accountsItems(jobsRes.data ?? [], billsRes.data ?? [], now));
         }
 
-        // Admins see who owns each deal in the huddle.
+        // Admins see who owns each item in the huddle.
         const ownerIds = [...new Set(all.map(i => i.ownerId).filter((x): x is string => !!x))];
         let names: Record<string, string> = {};
         if (isAdmin && ownerIds.length) {
@@ -128,41 +150,7 @@ export function useActionQueue(): ActionQueueState {
           names = Object.fromEntries((data ?? []).map((p: any) => [p.id, p.name]));
         }
 
-        // Leads a rep is working but that are not in the pipeline yet. Staff mark the
-        // interested ones themselves, so this list is a prompt, not an escalation.
-        let qualifyRows: QualifyLead[] = [];
-        if (wantsSales) {
-          let q = (supabase as any)
-            .from("leads")
-            .select("id,customer_name,value_in_rupees,status,assigned_to")
-            .is("deleted_at", null)
-            .in("status", ["new", "contacted", "follow_up"])
-            .order("value_in_rupees", { ascending: false })
-            .limit(40);
-          if (!isAdmin) q = q.eq("assigned_to", user.id);
-          const { data: leadRows, error: le } = await q;
-          if (le) throw le;
-          const ids: string[] = (leadRows ?? []).map((l: any) => l.id);
-          if (ids.length) {
-            const { data: dealRows, error: de } = await (supabase as any)
-              .from("lead_deals").select("lead_id").in("lead_id", ids);
-            if (de) throw de;
-            const inPipeline = new Set((dealRows ?? []).map((d: any) => d.lead_id));
-            qualifyRows = (leadRows ?? [])
-              .filter((l: any) => !inPipeline.has(l.id))
-              .slice(0, 15)
-              .map((l: any) => ({
-                id: l.id,
-                customer_name: l.customer_name ?? "Customer",
-                value: Number(l.value_in_rupees || 0),
-                status: l.status,
-                ownerId: l.assigned_to ?? null,
-              }));
-          }
-        }
-
         if (!cancelled) {
-          setQualify(qualifyRows);
           setItems(rankQueue(all));
           setOwnerNames(names);
         }
@@ -221,5 +209,5 @@ export function useActionQueue(): ActionQueueState {
 
   const summary = useMemo(() => summarizeQueue(items), [items]);
 
-  return { items, qualify, openDeal, summary, ownerNames, loading, error, reload, recordDealAction, rescheduleJob };
+  return { items, openDeal, summary, ownerNames, loading, error, reload, recordDealAction, rescheduleJob };
 }

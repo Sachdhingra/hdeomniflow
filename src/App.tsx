@@ -45,6 +45,7 @@ const AIAssistantPage = lazy(() => import("@/pages/AIAssistantPage"));
 const JarvisPage = lazy(() => import("@/pages/JarvisPage"));
 const MyDayCoach = lazy(() => import("@/pages/MyDayCoach"));
 const ActionQueue = lazy(() => import("@/pages/ActionQueue"));
+const VisitTargets = lazy(() => import("@/pages/VisitTargets"));
 const AdminCoachEfficiency = lazy(() => import("@/pages/AdminCoachEfficiency"));
 const AdminDaySummary = lazy(() => import("@/pages/AdminDaySummary"));
 const AttendancePage = lazy(() => import("@/pages/AttendancePage"));
@@ -126,6 +127,7 @@ const AppRoutes = () => {
             <Route path="/outreach" element={<LeadOutreach />} />
             <Route path="/admin/templates" element={<AdminMessageTemplates />} />
             <Route path="/admin/coach-efficiency" element={<AdminCoachEfficiency />} />
+            <Route path="/admin/visit-targets" element={<VisitTargets />} />
             <Route path="/action-queue" element={<ActionQueue />} />
             <Route path="/admin/day-summary" element={<AdminDaySummary />} />
             <Route path="/admin/funnel-analytics" element={<AdminFunnelAnalytics />} />

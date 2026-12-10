@@ -23,7 +23,7 @@ export type DealOutcome =
   | "snooze";
 
 export interface QueueAction {
-  key: DealOutcome | "reschedule" | "open";
+  key: DealOutcome | "reschedule" | "open" | "open_deal";
   label: string;
   // "note" = a reason is required, "date" = a date is required.
   needs?: "note" | "date";
@@ -52,6 +52,8 @@ export const NOT_CONTACTED_HOURS = 24;
 export const QUOTE_WAIT_DAYS = 3;
 export const SNOOZE_MAX_DAYS = 3;
 export const RESCHEDULE_MAX_DAYS = 7;
+// A working lead with no touch for this many days is prompted into the queue.
+export const UNTOUCHED_DAYS = 3;
 
 export type DealStage =
   | "yes_received"
@@ -166,6 +168,48 @@ export function isValidSnoozeDate(date: string, today: string): boolean {
 export function isValidRescheduleDate(date: string, today: string): boolean {
   const n = dayDiff(date, today);
   return n >= 1 && n <= RESCHEDULE_MAX_DAYS;
+}
+
+// ── untouched leads ──────────────────────────────────────────────────────────
+export interface LeadTouchLite {
+  id: string;
+  customer_name: string;
+  value: number | string | null;
+  status: string;
+  last_follow_up: string | null;
+  created_at: string | null;
+  ownerId: string | null;
+}
+
+// Working leads (not in the pipeline) that nobody has touched for UNTOUCHED_DAYS. Their
+// age counts only the days past that window, so they escalate 2 days after the prompt.
+export function untouchedLeadItems(leads: LeadTouchLite[], inPipeline: Set<string>, now: number): QueueItem[] {
+  const items: QueueItem[] = [];
+  for (const l of leads) {
+    if (inPipeline.has(l.id)) continue;
+    const last = l.last_follow_up ?? l.created_at;
+    if (!last) continue;
+    const days = daysSince(last, now);
+    if (days < UNTOUCHED_DAYS) continue;
+    const ageDays = days - UNTOUCHED_DAYS;
+    items.push({
+      key: `sales:lead:${l.id}`,
+      area: "sales",
+      refId: l.id,
+      title: l.customer_name,
+      reason: `No touch for ${plural(days, "day")} · not in the pipeline yet`,
+      ageDays,
+      escalated: ageDays >= ESCALATE_AFTER_DAYS,
+      value: Number(l.value || 0),
+      ownerId: l.ownerId,
+      route: "/leads/board",
+      actions: [
+        { key: "open_deal", label: "Mark interested", tone: "primary" },
+        { key: "open", label: "Log follow-up", route: "/leads/board", tone: "neutral" },
+      ],
+    });
+  }
+  return items;
 }
 
 // ── service ──────────────────────────────────────────────────────────────────
