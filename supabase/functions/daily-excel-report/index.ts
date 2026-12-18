@@ -45,20 +45,25 @@ const fmtDateTimeIST = (value?: string | null) =>
       })
     : "";
 
+// The database API returns at most 1000 rows per request, whatever .limit() asks for.
+// Page through every row so no customer is silently dropped from the report.
 async function fetchAllRows(
   supabase: any,
   table: string,
   select: string,
   orderColumn = "created_at",
+  options: { ascending?: boolean; filter?: (q: any) => any } = {},
 ): Promise<any[]> {
   const pageSize = 1000;
   const rows: any[] = [];
+  const ascending = options.ascending ?? true;
 
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase
-      .from(table)
-      .select(select)
-      .order(orderColumn, { ascending: true })
+    let query = supabase.from(table).select(select);
+    if (options.filter) query = options.filter(query);
+    const { data, error } = await query
+      .order(orderColumn, { ascending })
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1);
     if (error) throw new Error(`${table} export failed: ${error.message}`);
     rows.push(...(data || []));
@@ -107,11 +112,20 @@ async function buildWorkbook(supabase: any) {
   const weekAgo = new Date(now.getTime() - 7 * 86400000);
   const monthAgo = new Date(now.getTime() - 30 * 86400000);
 
-  const [leadsRes, jobsRes, msgsRes, profilesRes, appUsers, eliteCustomers, pointEntries] = await Promise.all([
-    supabase.from("leads").select("*").is("deleted_at", null).order("created_at", { ascending: false }).limit(5000),
-    supabase.from("service_jobs").select("*").is("deleted_at", null).order("created_at", { ascending: false }).limit(5000),
-    supabase.from("lead_messages").select("*").gte("sent_at", monthAgo.toISOString()).order("sent_at", { ascending: false }).limit(10000),
-    supabase.from("profiles").select("id, name, email"),
+  const [leads, jobs, msgs, profiles, appUsers, eliteCustomers, pointEntries] = await Promise.all([
+    fetchAllRows(supabase, "leads", "*", "created_at", {
+      ascending: false,
+      filter: (q) => q.is("deleted_at", null),
+    }),
+    fetchAllRows(supabase, "service_jobs", "*", "created_at", {
+      ascending: false,
+      filter: (q) => q.is("deleted_at", null),
+    }),
+    fetchAllRows(supabase, "lead_messages", "*", "sent_at", {
+      ascending: false,
+      filter: (q) => q.gte("sent_at", monthAgo.toISOString()),
+    }),
+    fetchAllRows(supabase, "profiles", "id, name, email"),
     fetchAllRows(
       supabase,
       "app_users",
@@ -129,10 +143,6 @@ async function buildWorkbook(supabase: any) {
     ),
   ]);
 
-  const leads = leadsRes.data || [];
-  const jobs = jobsRes.data || [];
-  const msgs = msgsRes.data || [];
-  const profiles = profilesRes.data || [];
   const profMap = new Map(profiles.map((p: any) => [p.id, p]));
 
   const wb = new ExcelJS.Workbook();
