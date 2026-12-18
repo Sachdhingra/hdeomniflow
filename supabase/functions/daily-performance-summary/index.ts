@@ -49,6 +49,20 @@ function b64url(s: string): string {
   return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+// The database API returns at most 1000 rows per request, whatever .limit() asks for,
+// so page through every row instead of trusting a single capped query.
+async function fetchAll(build: (from: number, to: number) => any): Promise<any[]> {
+  const pageSize = 1000;
+  const rows: any[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
 async function sendGmail(to: string, subject: string, body: string) {
   const raw = b64url(
     [
@@ -369,17 +383,17 @@ Deno.serve(async (req) => {
     }
 
     const fStart = fyStart(reportDate).toISOString();
-    // Ordered + capped explicitly: without this, PostgREST's default row cap (1000) can
-    // silently truncate the FY-to-date result set and drop yesterday's newest rows,
-    // making the report look "stuck" even though it keeps sending.
-    const { data: leads, error: leadsErr } = await supabase
-      .from("leads")
-      .select("status, value_in_rupees, created_at, stage_changed_at, next_follow_up_date, assigned_to")
-      .is("deleted_at", null)
-      .gte("created_at", fStart)
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    if (leadsErr) throw leadsErr;
+    // Paged: a single request is capped at 1000 rows, which silently dropped
+    // sales people's leads from the FY-to-date numbers.
+    const leads = await fetchAll((from, to) =>
+      supabase
+        .from("leads")
+        .select("status, value_in_rupees, created_at, stage_changed_at, next_follow_up_date, assigned_to")
+        .is("deleted_at", null)
+        .gte("created_at", fStart)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to));
 
     const results: { recipient: string; status: string; error?: string }[] = [];
 
@@ -403,14 +417,15 @@ Deno.serve(async (req) => {
     }
 
     // Service head email
-    const { data: jobs, error: jobsErr } = await supabase
-      .from("service_jobs")
-      .select("status, created_at, completed_at, date_to_attend, category")
-      .is("deleted_at", null)
-      .gte("created_at", fStart)
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    if (jobsErr) throw jobsErr;
+    const jobs = await fetchAll((from, to) =>
+      supabase
+        .from("service_jobs")
+        .select("status, created_at, completed_at, date_to_attend, category")
+        .is("deleted_at", null)
+        .gte("created_at", fStart)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to));
 
     const svcMetrics = aggService((jobs ?? []) as Job[], reportDate);
     const svcBody = buildServiceEmail(SERVICE_RECIPIENT.display, reportDate, svcMetrics);
