@@ -4164,6 +4164,8 @@ export type Database = {
           customer_name: string | null
           customer_phone: string | null
           delivery_address: string | null
+          elite_fee: number
+          elite_tier: string | null
           grand_total: number
           gst_total: number
           handling_charges: number
@@ -4171,6 +4173,7 @@ export type Database = {
           lead_id: string | null
           notes: string | null
           quote_number: string | null
+          salesperson_name: string | null
           sent_at: string | null
           status: string
           subtotal: number
@@ -4184,6 +4187,8 @@ export type Database = {
           customer_name?: string | null
           customer_phone?: string | null
           delivery_address?: string | null
+          elite_fee?: number
+          elite_tier?: string | null
           grand_total?: number
           gst_total?: number
           handling_charges?: number
@@ -4191,6 +4196,7 @@ export type Database = {
           lead_id?: string | null
           notes?: string | null
           quote_number?: string | null
+          salesperson_name?: string | null
           sent_at?: string | null
           status?: string
           subtotal?: number
@@ -4203,6 +4209,8 @@ export type Database = {
           customer_name?: string | null
           customer_phone?: string | null
           delivery_address?: string | null
+          elite_fee?: number
+          elite_tier?: string | null
           grand_total?: number
           gst_total?: number
           handling_charges?: number
@@ -4210,6 +4218,7 @@ export type Database = {
           lead_id?: string | null
           notes?: string | null
           quote_number?: string | null
+          salesperson_name?: string | null
           sent_at?: string | null
           status?: string
           subtotal?: number
