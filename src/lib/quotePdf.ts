@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { priceBreakdown } from "@/lib/productLibrary";
+import { eliteCardLabel, eliteCharge } from "@/lib/quoteSales";
 import {
   FOOTER_LINES,
   INTRO_BODY,
@@ -94,6 +95,9 @@ export function buildQuotePdf(lines: QuoteExcelLine[], meta: QuoteExcelMeta, ass
   doc.text(`Quotation No: ${meta.quoteNumber}`, AREA.right, y + 9, { align: "right" });
   doc.setFont("helvetica", "normal");
   doc.text(`Date: ${meta.quoteDate}`, AREA.right, y + 21, { align: "right" });
+  if (meta.salesperson) {
+    doc.text(`Salesperson: ${meta.salesperson}`, AREA.right, y + 33, { align: "right" });
+  }
 
   y = write("To,", y, { gap: 0 });
   y = write(meta.customerName || "", y, { bold: true, gap: 8 });
@@ -152,10 +156,14 @@ export function buildQuotePdf(lines: QuoteExcelLine[], meta: QuoteExcelMeta, ass
   if (meta.handlingCharges > 0) {
     foot.push(footRow("Outstation handling / packaging charges to destination (incl. GST)", meta.handlingCharges));
   }
+  const card = eliteCharge({ eliteTier: meta.eliteTier ?? null, eliteFee: meta.eliteFee ?? 0 });
+  if (meta.eliteTier && card > 0) {
+    foot.push(footRow(`${eliteCardLabel(meta.eliteTier)} (incl. GST)`, card));
+  }
   foot.push(
     footRow(
       inclusive ? "TOTAL PRICE in INR (Inclusive of all taxes)" : "TOTAL PRICE in INR (All Inclusive)",
-      itemsTotal + (meta.handlingCharges || 0),
+      itemsTotal + (meta.handlingCharges || 0) + card,
     ),
   );
 

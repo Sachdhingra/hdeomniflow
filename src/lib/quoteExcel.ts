@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { BUCKET_IMAGES, priceBreakdown, resolveUrl } from "@/lib/productLibrary";
 import { fetchWebsiteImage, isWebsiteImageUrl } from "@/lib/websiteCatalog";
 import type { QuotePriceFormat } from "@/lib/quoteFormat";
+import { eliteCardLabel, eliteCharge, type QuoteEliteTier } from "@/lib/quoteSales";
 
 export interface QuoteExcelLine {
   image_url: string | null;
@@ -23,6 +24,10 @@ export interface QuoteExcelMeta {
   quoteDate: string;
   handlingCharges: number;
   contactLine: string;
+  salesperson?: string;
+  /** Elite card sold with the quote, at its price incl. GST. */
+  eliteTier?: QuoteEliteTier | null;
+  eliteFee?: number;
   /** "inclusive": MRP / discount / final rate with no GST breakup. Default: the GST breakup. */
   priceFormat?: QuotePriceFormat;
 }
@@ -155,7 +160,9 @@ export async function buildQuoteWorkbook(lines: QuoteExcelLine[], meta: QuoteExc
   ws.mergeCells("D8:F8");
   ws.getCell("D8").value = `Delivery Address : ${meta.deliveryAddress || ""}`;
   ws.mergeCells("H8:K8");
-  ws.getCell("H8").value = meta.quoteDate;
+  ws.getCell("H8").value = meta.salesperson
+    ? `${meta.quoteDate}\nSalesperson : ${meta.salesperson}`
+    : meta.quoteDate;
   [7, 8].forEach((r) => {
     ws.getRow(r).height = 34;
     ws.getRow(r).eachCell((c) => {
@@ -302,6 +309,22 @@ export async function buildQuoteWorkbook(lines: QuoteExcelLine[], meta: QuoteExc
         ws.getCell(r, c).font = base;
       }
     row += 2;
+  }
+
+  // Elite card
+  const card = eliteCharge({ eliteTier: meta.eliteTier ?? null, eliteFee: meta.eliteFee ?? 0 });
+  if (meta.eliteTier && card > 0) {
+    ws.mergeCells(`D${row}:J${row}`);
+    ws.getCell(`D${row}`).value = `${eliteCardLabel(meta.eliteTier).toUpperCase()} (INCLUDING GST)`;
+    ws.getCell(`D${row}`).alignment = { vertical: "middle" };
+    ws.getCell(`K${row}`).value = card;
+    ws.getCell(`K${row}`).numFmt = "#,##0.00";
+    ws.getRow(row).height = 20;
+    for (let c = 2; c <= 11; c++) {
+      ws.getCell(row, c).border = BORDER;
+      ws.getCell(row, c).font = base;
+    }
+    row += 1;
   }
 
   // Total

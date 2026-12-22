@@ -33,6 +33,7 @@ import {
   type QuoteStatus,
   type SavedQuoteRow,
 } from "@/lib/savedQuotes";
+import { NO_SALESPERSON, QUOTE_SALESPEOPLE, eliteCardLabel, matchesSalesperson } from "@/lib/quoteSales";
 import { toast } from "@/lib/toast";
 import { isX3QuoteLine } from "@/lib/kreationX3Quote";
 import {
@@ -67,6 +68,7 @@ const SavedQuotes = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [priceFormat, setPriceFormat] = useState<QuotePriceFormat>(rememberedPriceFormat);
   const [search, setSearch] = useState("");
+  const [salesperson, setSalesperson] = useState("all");
   const [status, setStatus] = useState<"all" | QuoteStatus>("all");
 
   const load = useCallback(async () => {
@@ -113,12 +115,19 @@ const SavedQuotes = () => {
     return rows.filter(
       (q) =>
         (status === "all" || q.status === status) &&
+        matchesSalesperson(q.salesperson_name, salesperson) &&
         (!t ||
           [q.quote_number, q.customer_name, q.customer_phone, q.leadText]
             .filter(Boolean)
             .some((v) => String(v).toLowerCase().includes(t))),
     );
-  }, [rows, search, status]);
+  }, [rows, search, status, salesperson]);
+
+  // The fixed list, plus any other name already saved on a quote.
+  const salespeople = useMemo(
+    () => [...new Set([...QUOTE_SALESPEOPLE, ...rows.map((q) => q.salesperson_name).filter((n): n is string => !!n)])],
+    [rows],
+  );
 
   const openForEdit = async (q: Row) => {
     if (items.length && !meta.quoteId) {
@@ -211,6 +220,22 @@ const SavedQuotes = () => {
             className="pl-9"
           />
         </div>
+        {admin && (
+          <Select value={salesperson} onValueChange={setSalesperson}>
+            <SelectTrigger className="sm:w-48" aria-label="Filter by salesperson">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All salespersons</SelectItem>
+              {salespeople.map((n) => (
+                <SelectItem key={n} value={n}>
+                  {n}
+                </SelectItem>
+              ))}
+              <SelectItem value={NO_SALESPERSON}>Not set (older quotes)</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
         <Select
           value={priceFormat}
           onValueChange={(v) => {
@@ -243,6 +268,13 @@ const SavedQuotes = () => {
           </SelectContent>
         </Select>
       </div>
+
+      {admin && !loading && salesperson !== "all" && (
+        <p role="status" className="text-sm font-medium">
+          {filtered.length} {filtered.length === 1 ? "quote" : "quotes"}{" "}
+          {salesperson === NO_SALESPERSON ? "with no salesperson" : `by ${salesperson}`}
+        </p>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-16">
@@ -286,9 +318,13 @@ const SavedQuotes = () => {
                         <Link2 className="w-3.5 h-3.5" /> No lead linked
                       </span>
                     )}
-                    {admin && q.ownerName && (
-                      <span className="flex items-center gap-1">
-                        <UserRound className="w-3.5 h-3.5" /> {q.ownerName}
+                    <span className="flex items-center gap-1 font-medium text-foreground">
+                      <UserRound className="w-3.5 h-3.5" /> {q.salesperson_name || "Salesperson not set"}
+                    </span>
+                    {admin && q.ownerName && <span>Saved by {q.ownerName}</span>}
+                    {q.elite_tier && (
+                      <span>
+                        {eliteCardLabel(q.elite_tier)} {money(q.elite_fee)}
                       </span>
                     )}
                     {q.sent_at && <span>Sent {formatDate(q.sent_at)}</span>}

@@ -43,6 +43,8 @@ import {
 } from "@/lib/savedQuotes";
 import QuoteLineImage from "./QuoteLineImage";
 import AddFromInventory from "./AddFromInventory";
+import QuoteSalesFields from "./QuoteSalesFields";
+import { eliteCardLabel, eliteCharge, quoteSalesProblem } from "@/lib/quoteSales";
 import LeadPicker from "./LeadPicker";
 import KreationLayoutCard, { type CopyType } from "./KreationLayoutCard";
 import { toast } from "@/lib/toast";
@@ -190,6 +192,19 @@ const QuoteDrawer = () => {
   };
   const statusLabel = QUOTE_STATUSES.find((s) => s.value === meta.status)?.label ?? meta.status;
 
+  // Every quote names its salesperson; the field turns red once a save or export was tried without one.
+  const [showSalesProblem, setShowSalesProblem] = useState(false);
+  useEffect(() => setShowSalesProblem(false), [meta.quoteId]);
+  const card = eliteCharge(meta);
+  const quoteTotal = grandTotal + (Number(meta.handlingCharges) || 0) + card;
+  const salesReady = () => {
+    const problem = quoteSalesProblem(meta, grandTotal);
+    if (!problem) return true;
+    setShowSalesProblem(true);
+    toast.error(problem);
+    return false;
+  };
+
   /** Create or update the saved quote; returns its number. */
   const save = async () => {
     const saved = await persistQuote(items, meta);
@@ -199,7 +214,7 @@ const QuoteDrawer = () => {
   };
 
   const saveQuote = async () => {
-    if (!items.length) return;
+    if (!items.length || !salesReady()) return;
     setSaving(true);
     try {
       const saved = await save();
@@ -213,7 +228,7 @@ const QuoteDrawer = () => {
 
   // Saves first, so every downloaded quotation has a real number and is on record.
   const exportQuote = async (format: "pdf" | "excel") => {
-    if (!items.length) return;
+    if (!items.length || !salesReady()) return;
     const lines = outputLines();
     if (!lines) return;
     setExporting(true);
@@ -243,26 +258,34 @@ const QuoteDrawer = () => {
   const newQuote = () => {
     if (items.length && !meta.quoteId && !window.confirm("Discard this unsaved quote?")) return;
     startNew();
+    setShowSalesProblem(false);
   };
 
   const shareQuote = async () => {
+    if (!salesReady()) return;
     const lines = outputLines();
     if (!lines) return;
     const totals = quoteTotals(lines);
     const handling = Number(meta.handlingCharges) || 0;
+    const heading = [
+      `Home Decor Enterprises — Quotation${meta.quoteNumber ? ` ${meta.quoteNumber}` : ""}`,
+      `Salesperson: ${meta.salesperson}`,
+    ];
+    const cardLine = meta.eliteTier ? [`${eliteCardLabel(meta.eliteTier)} (incl. GST): ${money(card)}`] : [];
     const text = (effectiveFormat === "inclusive"
       ? [
-          `Home Decor Enterprises — Quotation${meta.quoteNumber ? ` ${meta.quoteNumber}` : ""}`,
+          ...heading,
           ...lines.map((i) => {
             const disc = i.discount_percent || 0;
             const rate = priceBreakdown(i.unit_price, i.gst_percent, disc).unitInclusive;
             return `• ${i.product_name} (${i.sku || "-"}) x${i.quantity} — MRP ${money(i.unit_price)}${disc ? `, ${disc}% off, final rate ${money(rate)}` : ""} = ${money(lineTotal(i.quantity, i.unit_price, i.gst_percent, disc))}`;
           }),
           ...(handling > 0 ? [`Handling / packaging: ${money(handling)}`] : []),
-          `Total (inclusive of all taxes): ${money(totals.grandTotal + handling)}`,
+          ...cardLine,
+          `Total (inclusive of all taxes): ${money(totals.grandTotal + handling + card)}`,
         ]
       : [
-      `Home Decor Enterprises — Quotation${meta.quoteNumber ? ` ${meta.quoteNumber}` : ""}`,
+      ...heading,
       ...lines.map((i) =>
         isX3CustomerLine(i)
           ? `• ${i.product_name}${i.details ? ` — ${i.details}` : ""} = ${money(lineTotal(i.quantity, i.unit_price, i.gst_percent, i.discount_percent || 0))}`
@@ -271,7 +294,8 @@ const QuoteDrawer = () => {
       `Taxable value: ${money(totals.subtotal)}`,
       `GST: ${money(totals.gstTotal)}`,
       ...(meta.handlingCharges > 0 ? [`Handling / packaging: ${money(meta.handlingCharges)}`] : []),
-      `Total: ${money(totals.grandTotal + (Number(meta.handlingCharges) || 0))}`,
+      ...cardLine,
+      `Total: ${money(totals.grandTotal + handling + card)}`,
         ]
     ).join("\n");
     if (navigator.share) {
@@ -413,6 +437,13 @@ const QuoteDrawer = () => {
               </span>
             </button>
           )}
+          <QuoteSalesFields
+            value={meta}
+            onChange={setMeta}
+            productTotal={grandTotal}
+            row={rowLayout}
+            showProblem={showSalesProblem}
+          />
           <AddFromInventory />
           {websiteDown && (
             <p className="rounded bg-amber-100 px-2 py-1 text-[11px] text-amber-900">
@@ -519,9 +550,10 @@ const QuoteDrawer = () => {
             <span className="text-xs text-muted-foreground">
               Taxable {money(subtotal)} · GST {money(gstTotal)}
               {meta.handlingCharges > 0 ? ` · Handling ${money(meta.handlingCharges)}` : ""}
+              {meta.eliteTier ? ` · ${eliteCardLabel(meta.eliteTier)} ${money(card)}` : ""}
             </span>
-            <span className="text-base font-bold">
-              Total {money(grandTotal + (Number(meta.handlingCharges) || 0))}
+            <span className="whitespace-nowrap text-base font-bold">
+              Total {money(quoteTotal)}
             </span>
           </div>
           {!hasX3 && (

@@ -3,6 +3,7 @@ import { downloadQuoteExcel, type QuoteExcelLine, type QuoteExcelMeta } from "@/
 import { downloadQuotePdf } from "@/lib/quotePdf";
 import type { QuotePriceFormat } from "@/lib/quoteFormat";
 import type { QuoteLine } from "@/contexts/QuoteContext";
+import { eliteCharge, type QuoteEliteTier, type QuoteSales } from "@/lib/quoteSales";
 import { decodeX3Notes, encodeX3Notes, type X3Units } from "@/lib/kreationX3Quote";
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected";
@@ -17,7 +18,7 @@ export const QUOTE_STATUSES: { value: QuoteStatus; label: string }[] = [
 export const CONTACT_LINE = "CONTACT: 9917233664 / SACHIN DHINGRA / EMAIL: SACHDHINGRA@GMAIL.COM";
 
 /** Everything about a quote except its product lines. */
-export interface QuoteMeta {
+export interface QuoteMeta extends QuoteSales {
   quoteId: string | null;
   quoteNumber: string | null;
   status: QuoteStatus;
@@ -43,6 +44,9 @@ export const EMPTY_META: QuoteMeta = {
   handlingCharges: 0,
   leadId: null,
   leadLabel: null,
+  salesperson: "",
+  eliteTier: null,
+  eliteFee: 0,
   x3Units: {},
 };
 
@@ -59,6 +63,9 @@ export interface SavedQuoteRow {
   grand_total: number;
   status: QuoteStatus;
   lead_id: string | null;
+  salesperson_name: string | null;
+  elite_tier: QuoteEliteTier | null;
+  elite_fee: number;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -99,6 +106,7 @@ export async function saveQuote(
 ): Promise<{ id: string; quote_number: string }> {
   const totals = quoteTotals(lines);
   const handling = Number(meta.handlingCharges) || 0;
+  const card = eliteCharge(meta);
   const header = {
     customer_name: meta.customerName.trim() || null,
     customer_phone: meta.customerPhone.trim() || null,
@@ -107,7 +115,10 @@ export async function saveQuote(
     handling_charges: handling,
     subtotal: totals.subtotal,
     gst_total: totals.gstTotal,
-    grand_total: Math.round((totals.grandTotal + handling) * 100) / 100,
+    grand_total: Math.round((totals.grandTotal + handling + card) * 100) / 100,
+    salesperson_name: meta.salesperson || null,
+    elite_tier: meta.eliteTier,
+    elite_fee: card,
     lead_id: meta.leadId,
     // Only written when set, so notes saved by older versions are left alone.
     ...(encodeX3Notes(meta.x3Units) ? { notes: encodeX3Notes(meta.x3Units) } : {}),
@@ -166,7 +177,7 @@ export async function listQuotes(): Promise<SavedQuoteRow[]> {
   const { data, error } = await plDb
     .from("quotes")
     .select(
-      "id, quote_number, customer_name, customer_phone, billing_address, delivery_address, handling_charges, subtotal, gst_total, grand_total, status, lead_id, created_by, created_at, updated_at, sent_at",
+      "id, quote_number, customer_name, customer_phone, billing_address, delivery_address, handling_charges, subtotal, gst_total, grand_total, status, lead_id, salesperson_name, elite_tier, elite_fee, created_by, created_at, updated_at, sent_at",
     )
     .order("created_at", { ascending: false })
     .limit(500);
@@ -215,6 +226,9 @@ export async function loadQuote(id: string): Promise<{ meta: QuoteMeta; lines: Q
       handlingCharges: Number(q.handling_charges) || 0,
       leadId: q.lead_id,
       leadLabel: label,
+      salesperson: q.salesperson_name || "",
+      eliteTier: q.elite_tier ?? null,
+      eliteFee: Number(q.elite_fee) || 0,
       x3Units: decodeX3Notes(q.notes),
     },
     lines: (items || []).map((i: Record<string, unknown>) => ({
@@ -273,6 +287,9 @@ function exportArgs(
       quoteDate: quoteDate.toLocaleDateString("en-GB"),
       handlingCharges: Number(meta.handlingCharges) || 0,
       contactLine: CONTACT_LINE,
+      salesperson: meta.salesperson,
+      eliteTier: meta.eliteTier,
+      eliteFee: meta.eliteFee,
       priceFormat,
     },
   ];
